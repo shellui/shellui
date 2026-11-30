@@ -63,13 +63,13 @@
     "picocolors": "^1.1.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "vite": "8.3.8",
+    "vite": "8.4.0",
     "workbox-build": "^7.4.1"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
