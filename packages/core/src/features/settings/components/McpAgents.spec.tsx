@@ -145,7 +145,7 @@ function connection(overrides: Partial<McpAgentSummary> = {}): McpAgentSummary {
     readLevel: 'safe',
     allowDestructiveWithoutAsking: false,
     servicesAllowed: ['identity', 'storage'],
-    expiresAt: '2026-12-01T00:00:00.000Z',
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     pausedAt: null,
     revokedAt: null,
     isActive: true,

@@ -1,6 +1,6 @@
 {
   "name": "@shellui/cli",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "description": "Command-line tool for Shellui, the open-source app shell. Create a project from React, Vue, Svelte, Angular and other templates, run the dev server, build, and deploy 7-day preview links. Desktop builds with Tauri. MIT licensed.",
   "homepage": "https://shellui.com",
   "repository": {
@@ -45,6 +45,9 @@
   ],
   "author": "Shellui",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "optionalDependencies": {
     "@napi-rs/keyring": "2.1.2"
   },
@@ -52,21 +55,21 @@
     "@clack/prompts": "^1.9.0",
     "@shellui/core": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
-    "@vitejs/plugin-react": "^5.1.4",
+    "@vitejs/plugin-react": "^5.2.0",
     "ajv": "^8.20.0",
     "autoprefixer": "^10.6.2",
-    "cac": "^6.7.14",
+    "cac": "^7.1.1",
     "dotenv": "^17.3.1",
     "picocolors": "^1.1.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "vite": "7.3.7",
+    "vite": "8.4.0",
     "workbox-build": "^7.4.1"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
