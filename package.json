@@ -1,6 +1,6 @@
 {
   "name": "shellui",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "description": "Shellui repository - CLI, Core, and SDK packages",
   "packageManager": "pnpm@9.15.0",
   "bin": {
@@ -88,10 +88,10 @@
   },
   "devDependencies": {
     "@shellui/core": "workspace:*",
-    "@typescript-eslint/eslint-plugin": "^8.72.2",
-    "@typescript-eslint/parser": "^8.72.2",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "prettier": "^3.10.1",
