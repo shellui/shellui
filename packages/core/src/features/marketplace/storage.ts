@@ -184,7 +184,7 @@ function assertScope(options: { scope?: () => NavigationLayoutScope }, at: strin
 
 export function createApiNavigationAdapter(
   options: NavigationStorageOptions,
-): NavigationStorageAdapter {
+): NavigationStorageAdapter & { heldVersion(at: string): string | null } {
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date().toISOString());
   const validation = options.validation ?? defaultValidation(now);
@@ -235,6 +235,7 @@ export function createApiNavigationAdapter(
     (response.ok ? response.headers?.get?.('ETag') : null) || null;
 
   return {
+    heldVersion: versionFor,
     // A read never moves the ETag by itself. A 412 carries one too, but this device has not
     // read that layout. The version moves only on a successful write, or when the caller
     // commits a layout it read (`adoptVersion`).
@@ -301,18 +302,34 @@ export function createNavigationStorageAdapter(
    */
   let writes = 0;
   const lastStored = new Map<string, number>();
-  const stored = (at: string, id: number) => {
+  /**
+   * Other tabs share the device copy, so the identity version a tab last stored or committed is
+   * kept in `<scope key>#version`. A tab writes a fallback copy only while its own layout is at
+   * that version: a tab still on an older layout cannot bring back what another tab's stored
+   * write took away. A write stored after a scope change leaves a version no tab holds.
+   */
+  const versionKey = (at: string) => `${at}#version`;
+  const stored = (at: string, id: number, version: string) => {
     memory.removeItem(at);
+    memory.setItem(versionKey(at), version);
     lastStored.set(at, Math.max(lastStored.get(at) ?? 0, id));
+  };
+  const onLastStored = (at: string, id: number) => {
+    const shared = memory.getItem(versionKey(at));
+    return (
+      (lastStored.get(at) ?? 0) < id && (shared === null || shared === (api.heldVersion(at) ?? ''))
+    );
   };
   const write = async (at: string, id: number, call: () => Promise<void>) => {
     try {
       await call();
     } catch (error) {
-      if (error instanceof NavigationOverlayScopeChangedError && error.stored) stored(at, id);
+      if (error instanceof NavigationOverlayScopeChangedError && error.stored) {
+        stored(at, id, `scope-changed:${id}:${Math.random()}`);
+      }
       throw error;
     }
-    stored(at, id);
+    stored(at, id, api.heldVersion(at) ?? '');
   };
 
   return {
@@ -322,6 +339,7 @@ export function createNavigationStorageAdapter(
     },
     adoptVersion(version) {
       api.adoptVersion?.(version);
+      memory.setItem(versionKey(scopeKeyOf(options)), version ?? '');
     },
     // The device copy is read or written only for the scope the call started in, never for an
     // account that signed in while identity was answering.
@@ -351,7 +369,7 @@ export function createNavigationStorageAdapter(
         if (error instanceof NavigationOverlayConflictError) throw error;
         if (error instanceof NavigationOverlayScopeChangedError) throw error;
         assertScope(options, at);
-        if ((lastStored.get(at) ?? 0) < id) await local.save(overlay);
+        if (onLastStored(at, id)) await local.save(overlay);
         throw new NavigationOverlayDeviceOnlyError();
       }
     },

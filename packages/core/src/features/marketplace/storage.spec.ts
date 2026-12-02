@@ -272,6 +272,69 @@ describe('one layout per user and company', () => {
   });
 });
 
+describe('two tabs on one device copy', () => {
+  it('keeps a tab on an older layout from writing back what another tab stored away', async () => {
+    const storage = memory();
+    const scope = { userId: 'u1', companyId: '10' };
+    const key = navigationLayoutStorageKey(scope);
+    const wide = (): NavigationOverlay => {
+      const overlay = sample();
+      overlay.installedApps[0].capabilities = ['theme', 'locale', 'storage'];
+      return overlay;
+    };
+    // Identity: one layout, a version per stored write, and an outage switch.
+    let down = false;
+    let version = 1;
+    let saved: NavigationOverlay | null = wide();
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (down) return new Response(null, { status: 503 });
+      if ((init?.method ?? 'GET') === 'GET') {
+        return new Response(JSON.stringify(saved), {
+          status: 200,
+          headers: { ETag: `"v${version}"` },
+        });
+      }
+      saved = JSON.parse(String(init?.body)) as NavigationOverlay;
+      version += 1;
+      return new Response(null, { status: 204, headers: { ETag: `"v${version}"` } });
+    });
+    const tab = () =>
+      createNavigationStorageAdapter({
+        mode: 'api',
+        identityConfigured: true,
+        isSignedIn: () => true,
+        getAccessToken: () => 'token',
+        identityBaseUrl: 'https://id.example',
+        scope: () => scope,
+        storage,
+        fetchImpl: fetchImpl as typeof fetch,
+      });
+    const tab1 = tab();
+    const tab2 = tab();
+    for (const each of [tab1, tab2]) each.adoptVersion?.((await each.load()).etag);
+
+    // Tab 1 revokes storage, and identity stores it.
+    await tab1.save(sample());
+    expect(storage.getItem(key)).toBeNull();
+
+    // Tab 2, still on the wide layout, saves a hide while identity is down.
+    down = true;
+    await expect(tab2.save({ ...wide(), hiddenPaths: ['notes'] })).rejects.toThrow(
+      'navigation_overlay_device_only',
+    );
+    expect(storage.getItem(key)).toBeNull();
+
+    // Tab 1 reloads offline and does not get storage back.
+    await expect(tab1.load().then((read) => read.overlay)).resolves.toBeNull();
+
+    // Tab 1 is on the stored layout, so its own failed save still keeps a device copy.
+    await expect(tab1.save(sample())).rejects.toThrow('navigation_overlay_device_only');
+    await expect(
+      tab1.load().then((read) => read.overlay?.installedApps[0].capabilities),
+    ).resolves.toEqual(['theme', 'locale']);
+  });
+});
+
 describe('layout API URL', () => {
   it('is https on a known origin before it gets a token', () => {
     const identityBaseUrl = 'https://id.example';
