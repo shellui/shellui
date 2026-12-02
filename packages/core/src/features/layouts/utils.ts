@@ -83,6 +83,29 @@ export function isFrameForAppUrl(frameSrc: string, appUrl: string): boolean {
 }
 
 /**
+ * The nav item behind a modal or drawer URL. `openModal` makes a relative URL absolute, so the
+ * two sides are compared resolved. Pass the full list: Login leaves the visible one when signed in.
+ */
+export function findOverlayNavigationItem(
+  items: NavigationItem[],
+  url: string | null,
+): NavigationItem | undefined {
+  if (!url) return undefined;
+  const base = typeof window !== 'undefined' ? window.location.href : 'http://localhost/';
+  const resolve = (value: string): string | null => {
+    try {
+      return new URL(value, base).href;
+    } catch {
+      return null;
+    }
+  };
+  const target = resolve(url);
+  return items.find(
+    (item) => item.url === url || (target !== null && resolve(item.url) === target),
+  );
+}
+
+/**
  * Match a nav item for routing: root (`/` / path '') matches any pathname so in-app
  * deep links from `/` stay on the root app; more specific prefixes win (e.g. `/home`).
  */

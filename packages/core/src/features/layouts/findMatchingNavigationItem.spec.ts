@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationItem } from '../config/types';
-import { findMatchingNavigationItem, getActivePathPrefix, getNavPathPrefix } from './utils';
+import {
+  findMatchingNavigationItem,
+  findOverlayNavigationItem,
+  getActivePathPrefix,
+  getNavPathPrefix,
+} from './utils';
 
 const root: NavigationItem = {
   label: 'Home',
@@ -51,5 +56,22 @@ describe('getActivePathPrefix', () => {
     expect(getActivePathPrefix('/layout', items)).toBe('/');
     expect(getActivePathPrefix('/home/x', items)).toBe('/home');
     expect(getNavPathPrefix(root)).toBe('/');
+  });
+});
+
+describe('findOverlayNavigationItem', () => {
+  const settings: NavigationItem = { label: 'Settings', path: 'settings', url: '/__settings' };
+  const docs: NavigationItem = { label: 'Docs', path: 'docs', url: 'https://docs.example/' };
+
+  it('finds a relative item from the absolute URL openModal produces', () => {
+    const absolute = 'http://localhost/__settings';
+    expect(findOverlayNavigationItem([docs, settings], absolute)).toBe(settings);
+    expect(findOverlayNavigationItem([docs, settings], '/__settings')).toBe(settings);
+    expect(findOverlayNavigationItem([docs, settings], 'https://docs.example/')).toBe(docs);
+  });
+
+  it('returns undefined when no item matches or there is no URL', () => {
+    expect(findOverlayNavigationItem([docs], '/__settings')).toBeUndefined();
+    expect(findOverlayNavigationItem([docs], null)).toBeUndefined();
   });
 });

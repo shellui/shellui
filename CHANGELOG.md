@@ -22,7 +22,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### 🐛 Bug Fixes
 
-- Opening Settings or Login from the navigation no longer fails with `undefined is not an object (evaluating 'r.url')` (0.9.0 regression). A modal or drawer opened on a built-in route such as `/__settings` or `/login` has no navigation item, and the third-party frame check read its URL. The frame check and the content view now accept a missing navigation item.
+- Opening Settings or Login from the navigation no longer fails with `undefined is not an object (evaluating 'r.url')` (0.9.0 regression). A modal or drawer opened on a built-in route such as `/__settings` or `/login` was matched to its navigation item by comparing a relative URL with the absolute one `openModal` produces, and Login also leaves the visible navigation when signed in, so the item was missing and the third-party frame check read its URL. The item is now found by resolved URL in the full navigation (so the modal title is right too), and the content view accepts a missing item.
 - A new guard test renders the shell signed in and signed out, with a navigation overlay and an installed app, and opens every sidebar item including Settings and Login.
 
 ## [0.9.0] - 2026-12-02

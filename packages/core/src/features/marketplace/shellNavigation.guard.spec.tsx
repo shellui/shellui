@@ -220,6 +220,19 @@ describe.each([
     },
   );
 
+  // Login leaves the sidebar when signed in, but its modal can still open (account menu, deep link).
+  it.each([
+    ['/__settings', 'Settings'],
+    ['/login', 'Login'],
+  ])('opens the %s modal and names it after its navigation item', async (url, label) => {
+    await mount('/', config, auth);
+    await act(async () => shellui.openModal(url));
+    await until(() => document.querySelector('[role="dialog"] iframe'), `${label} modal`);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(label);
+    expect(errors).toEqual([]);
+    expect(crashed()).toBeNull();
+  });
+
   it('opens every sidebar item from the sidebar without throwing', async () => {
     await mount('/', config, auth);
     for (const item of visible) {

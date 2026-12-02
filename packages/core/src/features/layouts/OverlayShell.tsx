@@ -12,7 +12,7 @@ import { useStoragePicker } from '../storage/StoragePickerContext';
 import { useNavigationItems } from '../../routes/hooks/useNavigationItems';
 import { useConfig } from '../config/useConfig';
 import { useIsMobile } from '../../hooks/use-mobile';
-import { resolveLocalizedString } from './utils';
+import { findOverlayNavigationItem, flattenNavigationItems, resolveLocalizedString } from './utils';
 import { resolveSdkNavigatePath } from './resolveSdkNavigatePath';
 import {
   DYNAMIC_DRAWER_PENDING_PX,
@@ -292,8 +292,12 @@ export const OverlayShell = ({ children }: OverlayShellProps) => {
     return () => cleanup();
   }, [navigate, closeModal, closeDrawer, config, navigationItems, t]);
 
-  const modalNavItem = navigationItems.find((item) => item.url === modalUrl);
-  const drawerNavItem = navigationItems.find((item) => item.url === drawerUrl);
+  const overlayItems = useMemo(
+    () => flattenNavigationItems(config?.navigation ?? []),
+    [config?.navigation],
+  );
+  const modalNavItem = findOverlayNavigationItem(overlayItems, modalUrl);
+  const drawerNavItem = findOverlayNavigationItem(overlayItems, drawerUrl);
 
   const presentation = isMobile ? 'sheet' : 'dialog';
 
