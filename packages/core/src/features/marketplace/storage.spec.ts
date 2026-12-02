@@ -6,7 +6,11 @@ import {
   resolveNavigationOverlayUrl,
   resolveTrustedNavigationOverlayUrl,
 } from './storage';
-import { emptyNavigationOverlay, type NavigationOverlay } from './overlay';
+import {
+  emptyNavigationOverlay,
+  type NavigationOverlay,
+  type NavigationStorageAdapter,
+} from './overlay';
 
 function memory(): Storage {
   const data = new Map<string, string>();
@@ -328,6 +332,12 @@ describe('two tabs on one device copy', () => {
     return { storage, server, tab, open };
   }
   const deviceOnly = 'navigation_overlay_device_only';
+  const versionKey = `${key}#version`;
+  const readWith = (each: NavigationStorageAdapter, method: 'load' | 'loadRemote') => {
+    if (method === 'load') return each.load();
+    if (!each.loadRemote) throw new Error('loadRemote is missing');
+    return each.loadRemote();
+  };
 
   it('keeps a tab on an older layout from writing back what another tab stored away', async () => {
     const { storage, server, open } = device();
@@ -364,7 +374,7 @@ describe('two tabs on one device copy', () => {
       // Tab 2 reads v1, but the answer arrives only after tab 1 stored v2.
       let deliver!: () => void;
       server.hold = new Promise((resolve) => (deliver = resolve));
-      const late = tab2[method]!();
+      const late = readWith(tab2, method);
       await Promise.resolve();
       server.hold = null;
       await tab1.save(sample());
@@ -377,6 +387,46 @@ describe('two tabs on one device copy', () => {
       await expect(tab1.load().then((read) => read.overlay)).resolves.toBeNull();
     },
   );
+
+  it.each(['load', 'loadRemote'] as const)(
+    'a %s of a version another device stored advances the shared version',
+    async (method) => {
+      const { storage, server, open } = device();
+      const tab1 = await open();
+      expect(storage.getItem(versionKey)).toBe('"v1"');
+
+      // Another device stores v2, and this tab reads it with nothing in between.
+      server.saved = sample();
+      server.version += 1;
+      tab1.adoptVersion?.((await readWith(tab1, method)).etag);
+      expect(storage.getItem(versionKey)).toBe('"v2"');
+
+      server.down = true;
+      await expect(tab1.save(sample())).rejects.toThrow(deviceOnly);
+      expect(storage.getItem(key)).not.toBeNull();
+    },
+  );
+
+  it('an adoption with no matching read leaves the shared version unchanged', async () => {
+    const { storage, open } = device();
+    const tab1 = await open();
+    tab1.adoptVersion?.('"forged"');
+    expect(storage.getItem(versionKey)).toBe('"v1"');
+  });
+
+  it('stores the version before it removes the device copy', async () => {
+    const { storage, open } = device();
+    const tab1 = await open();
+    storage.setItem(key, JSON.stringify(wide()));
+    const seen: Array<string | null> = [];
+    const remove = storage.removeItem.bind(storage);
+    storage.removeItem = (name: string) => {
+      if (name === key) seen.push(storage.getItem(versionKey));
+      remove(name);
+    };
+    await tab1.save(sample());
+    expect(seen).toEqual(['"v2"']);
+  });
 
   it('a read without a version never clears the shared version', async () => {
     const { storage, server, tab, open } = device();
