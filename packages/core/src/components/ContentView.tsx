@@ -33,8 +33,8 @@ function isSafeShellPath(path: string): boolean {
   return true;
 }
 
-function isSameOriginAsNavItem(targetUrl: string, navItem: NavigationItem): boolean {
-  return isSameOrigin(targetUrl, navItem.url);
+function isSameOriginAsNavItem(targetUrl: string, navItem?: NavigationItem): boolean {
+  return navItem !== undefined && isSameOrigin(targetUrl, navItem.url);
 }
 
 /** Apply a URL inside the iframe without adding a joint session-history entry. */
@@ -55,7 +55,8 @@ interface ContentViewProps {
   url: string;
   pathPrefix: string;
   ignoreMessages?: boolean;
-  navItem: NavigationItem;
+  /** Absent when an overlay opens a URL that is no navigation item (e.g. `/__settings`). */
+  navItem?: NavigationItem;
   /**
    * When true (default), this iframe is a main layout content frame and receives
    * floating layout-chrome insets. Modal / drawer / picker frames set false.
@@ -174,7 +175,7 @@ export const ContentView = ({
     const cleanup = shellui.addMessageListener(
       'SHELLUI_URL_CHANGED',
       (data: ShellUIMessage, event: MessageEvent) => {
-        if (ignoreMessages) {
+        if (ignoreMessages || !navItem) {
           return;
         }
 
@@ -339,7 +340,8 @@ export const ContentView = ({
     return () => iframe.removeEventListener('load', onLoad);
   }, [iframeUrl, navItem?.path, frameGeneration]);
 
-  const thirdParty = isThirdPartyFrameSrc(navItem.url) || isThirdPartyFrameSrc(iframeUrl);
+  const thirdParty =
+    (navItem !== undefined && isThirdPartyFrameSrc(navItem.url)) || isThirdPartyFrameSrc(iframeUrl);
   const framePolicy = resolveContentFramePolicy(iframeUrl, { thirdParty });
 
   return (
