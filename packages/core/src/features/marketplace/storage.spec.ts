@@ -273,30 +273,41 @@ describe('one layout per user and company', () => {
 });
 
 describe('two tabs on one device copy', () => {
-  it('keeps a tab on an older layout from writing back what another tab stored away', async () => {
+  const scope = { userId: 'u1', companyId: '10' };
+  const key = navigationLayoutStorageKey(scope);
+  const wide = (): NavigationOverlay => {
+    const overlay = sample();
+    overlay.installedApps[0].capabilities = ['theme', 'locale', 'storage'];
+    return overlay;
+  };
+  const capabilities = (overlay: NavigationOverlay | null) =>
+    overlay?.installedApps[0]?.capabilities;
+
+  /** One device (shared storage) and identity: one layout, a version per stored write, an outage switch. */
+  function device(initial: NavigationOverlay | null = wide()) {
     const storage = memory();
-    const scope = { userId: 'u1', companyId: '10' };
-    const key = navigationLayoutStorageKey(scope);
-    const wide = (): NavigationOverlay => {
-      const overlay = sample();
-      overlay.installedApps[0].capabilities = ['theme', 'locale', 'storage'];
-      return overlay;
+    const server = {
+      down: false,
+      version: 1,
+      saved: initial,
+      /** While set, a GET answers at once but is delivered only when this resolves. */
+      hold: null as Promise<void> | null,
     };
-    // Identity: one layout, a version per stored write, and an outage switch.
-    let down = false;
-    let version = 1;
-    let saved: NavigationOverlay | null = wide();
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (down) return new Response(null, { status: 503 });
+      if (server.down) return new Response(null, { status: 503 });
       if ((init?.method ?? 'GET') === 'GET') {
-        return new Response(JSON.stringify(saved), {
-          status: 200,
-          headers: { ETag: `"v${version}"` },
-        });
+        const answer = server.saved
+          ? new Response(JSON.stringify(server.saved), {
+              status: 200,
+              headers: { ETag: `"v${server.version}"` },
+            })
+          : new Response(null, { status: 404 });
+        if (server.hold) await server.hold;
+        return answer;
       }
-      saved = JSON.parse(String(init?.body)) as NavigationOverlay;
-      version += 1;
-      return new Response(null, { status: 204, headers: { ETag: `"v${version}"` } });
+      server.saved = JSON.parse(String(init?.body)) as NavigationOverlay;
+      server.version += 1;
+      return new Response(null, { status: 204, headers: { ETag: `"v${server.version}"` } });
     });
     const tab = () =>
       createNavigationStorageAdapter({
@@ -309,29 +320,98 @@ describe('two tabs on one device copy', () => {
         storage,
         fetchImpl: fetchImpl as typeof fetch,
       });
-    const tab1 = tab();
-    const tab2 = tab();
-    for (const each of [tab1, tab2]) each.adoptVersion?.((await each.load()).etag);
+    const open = async () => {
+      const each = tab();
+      each.adoptVersion?.((await each.load()).etag);
+      return each;
+    };
+    return { storage, server, tab, open };
+  }
+  const deviceOnly = 'navigation_overlay_device_only';
+
+  it('keeps a tab on an older layout from writing back what another tab stored away', async () => {
+    const { storage, server, open } = device();
+    const tab1 = await open();
+    const tab2 = await open();
 
     // Tab 1 revokes storage, and identity stores it.
     await tab1.save(sample());
     expect(storage.getItem(key)).toBeNull();
 
     // Tab 2, still on the wide layout, saves a hide while identity is down.
-    down = true;
-    await expect(tab2.save({ ...wide(), hiddenPaths: ['notes'] })).rejects.toThrow(
-      'navigation_overlay_device_only',
-    );
+    server.down = true;
+    await expect(tab2.save({ ...wide(), hiddenPaths: ['notes'] })).rejects.toThrow(deviceOnly);
     expect(storage.getItem(key)).toBeNull();
 
     // Tab 1 reloads offline and does not get storage back.
     await expect(tab1.load().then((read) => read.overlay)).resolves.toBeNull();
 
     // Tab 1 is on the stored layout, so its own failed save still keeps a device copy.
-    await expect(tab1.save(sample())).rejects.toThrow('navigation_overlay_device_only');
-    await expect(
-      tab1.load().then((read) => read.overlay?.installedApps[0].capabilities),
-    ).resolves.toEqual(['theme', 'locale']);
+    await expect(tab1.save(sample())).rejects.toThrow(deviceOnly);
+    await expect(tab1.load().then((read) => capabilities(read.overlay))).resolves.toEqual([
+      'theme',
+      'locale',
+    ]);
+  });
+
+  it.each(['load', 'loadRemote'] as const)(
+    'a late %s commit never moves the shared version back',
+    async (method) => {
+      const { storage, server, open } = device();
+      const tab1 = await open();
+      const tab2 = await open();
+
+      // Tab 2 reads v1, but the answer arrives only after tab 1 stored v2.
+      let deliver!: () => void;
+      server.hold = new Promise((resolve) => (deliver = resolve));
+      const late = tab2[method]!();
+      await Promise.resolve();
+      server.hold = null;
+      await tab1.save(sample());
+      deliver();
+      tab2.adoptVersion?.((await late).etag);
+
+      server.down = true;
+      await expect(tab2.save({ ...wide(), hiddenPaths: ['notes'] })).rejects.toThrow(deviceOnly);
+      expect(storage.getItem(key)).toBeNull();
+      await expect(tab1.load().then((read) => read.overlay)).resolves.toBeNull();
+    },
+  );
+
+  it('a read without a version never clears the shared version', async () => {
+    const { storage, server, tab, open } = device();
+    // An earlier outage left a wide device copy, and tab B started offline on it.
+    storage.setItem(key, JSON.stringify(wide()));
+    server.down = true;
+    const tabB = tab();
+    tabB.adoptVersion?.((await tabB.load()).etag);
+    expect(capabilities((await tabB.load()).overlay)).toContain('storage');
+
+    // A tab with identity up stores the revoke.
+    server.down = false;
+    const tab1 = await open();
+    await tab1.save(sample());
+    expect(storage.getItem(key)).toBeNull();
+
+    // Tab C starts offline: its read has no version and must not reset the shared one.
+    server.down = true;
+    const tabC = tab();
+    tabC.adoptVersion?.((await tabC.load()).etag);
+
+    await expect(tabB.save({ ...wide(), hiddenPaths: ['notes'] })).rejects.toThrow(deviceOnly);
+    expect(storage.getItem(key)).toBeNull();
+    // The tab that holds the stored version keeps its fallback copy.
+    await expect(tab1.save(sample())).rejects.toThrow(deviceOnly);
+    expect(capabilities((await tabC.load()).overlay)).toEqual(['theme', 'locale']);
+  });
+
+  it('a device with no shared version yet keeps the fallback copy', async () => {
+    // Identity has no layout (404, no ETag), so nothing records a version.
+    const { storage, server, open } = device(null);
+    const tab1 = await open();
+    server.down = true;
+    await expect(tab1.save(sample())).rejects.toThrow(deviceOnly);
+    expect(storage.getItem(key)).not.toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import {
 import {
   emptyNavigationOverlay,
   parseNavigationOverlay,
+  type LoadedNavigationOverlay,
   type NavigationOverlay,
   type NavigationStorageAdapter,
   type OverlayValidationContext,
@@ -307,11 +308,21 @@ export function createNavigationStorageAdapter(
    * kept in `<scope key>#version`. A tab writes a fallback copy only while its own layout is at
    * that version: a tab still on an older layout cannot bring back what another tab's stored
    * write took away. A write stored after a scope change leaves a version no tab holds.
+   * A committed read never moves that version back or clears it: it is written only when it has
+   * not changed since the read began, and never for a read without an ETag.
    */
   const versionKey = (at: string) => `${at}#version`;
+  const readStarts = new Map<string, string | null>();
+  const tracked = async (read: () => Promise<LoadedNavigationOverlay>) => {
+    const at = scopeKeyOf(options);
+    const before = memory.getItem(versionKey(at));
+    const loaded = await read();
+    if (loaded.etag !== null) readStarts.set(`${at}\n${loaded.etag}`, before);
+    return loaded;
+  };
   const stored = (at: string, id: number, version: string) => {
-    memory.removeItem(at);
     memory.setItem(versionKey(at), version);
+    memory.removeItem(at);
     lastStored.set(at, Math.max(lastStored.get(at) ?? 0, id));
   };
   const onLastStored = (at: string, id: number) => {
@@ -335,11 +346,18 @@ export function createNavigationStorageAdapter(
   return {
     readDevice: () => local.readDevice?.() ?? null,
     async loadRemote() {
-      return useIdentity(options) ? api.load() : local.load();
+      return useIdentity(options) ? tracked(() => api.load()) : local.load();
     },
     adoptVersion(version) {
       api.adoptVersion?.(version);
-      memory.setItem(versionKey(scopeKeyOf(options)), version ?? '');
+      if (version === null) return;
+      const at = scopeKeyOf(options);
+      const read = `${at}\n${version}`;
+      const before = readStarts.get(read);
+      readStarts.delete(read);
+      if (before !== undefined && memory.getItem(versionKey(at)) === before) {
+        memory.setItem(versionKey(at), version);
+      }
     },
     // The device copy is read or written only for the scope the call started in, never for an
     // account that signed in while identity was answering.
@@ -347,7 +365,7 @@ export function createNavigationStorageAdapter(
       if (!useIdentity(options)) return local.load();
       const at = scopeKeyOf(options);
       try {
-        return await api.load();
+        return await tracked(() => api.load());
       } catch (error) {
         if (error instanceof NavigationOverlayScopeChangedError) throw error;
         assertScope(options, at);
