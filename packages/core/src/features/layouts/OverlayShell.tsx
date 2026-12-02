@@ -73,7 +73,7 @@ function OverlayIframe({
   forceFullWidth = false,
 }: {
   url: string;
-  navItem: NavigationItem;
+  navItem?: NavigationItem;
   contentSized: boolean;
   reportedHeight: number | null;
   reportedWidth?: number | null;
@@ -292,8 +292,8 @@ export const OverlayShell = ({ children }: OverlayShellProps) => {
     return () => cleanup();
   }, [navigate, closeModal, closeDrawer, config, navigationItems, t]);
 
-  const modalNavItem = navigationItems.find((item) => item.url === modalUrl) as NavigationItem;
-  const drawerNavItem = navigationItems.find((item) => item.url === drawerUrl) as NavigationItem;
+  const modalNavItem = navigationItems.find((item) => item.url === modalUrl);
+  const drawerNavItem = navigationItems.find((item) => item.url === drawerUrl);
 
   const presentation = isMobile ? 'sheet' : 'dialog';
 

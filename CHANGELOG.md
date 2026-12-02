@@ -18,6 +18,13 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🐛 Bug Fixes
+
+- Opening Settings or Login from the navigation no longer fails with `undefined is not an object (evaluating 'r.url')` (0.9.0 regression). A modal or drawer opened on a built-in route such as `/__settings` or `/login` has no navigation item, and the third-party frame check read its URL. The frame check and the content view now accept a missing navigation item.
+- A new guard test renders the shell signed in and signed out, with a navigation overlay and an installed app, and opens every sidebar item including Settings and Login.
+
 ## [0.9.0] - 2026-12-02
 
 ### ✨ Feature
