@@ -241,8 +241,6 @@ describe.each([
       if (!entry) throw new Error(`sidebar entry ${label} is missing`);
       await act(async () => entry.click());
       await settle();
-      // A navigation clears modal state 200ms later (ModalContext), which would hit the next modal.
-      await act(async () => void (await new Promise((r) => setTimeout(r, 250))));
       expect(errors, label).toEqual([]);
       expect(crashed(), label).toBeNull();
       if (item.openIn === 'modal') {

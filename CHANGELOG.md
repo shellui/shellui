@@ -24,6 +24,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 - Opening Settings or Login from the navigation no longer fails with `undefined is not an object (evaluating 'r.url')` (0.9.0 regression). A modal or drawer opened on a built-in route such as `/__settings` or `/login` was matched to its navigation item by comparing a relative URL with the absolute one `openModal` produces, and Login also leaves the visible navigation when signed in, so the item was missing and the third-party frame check read its URL. The item is now found by resolved URL in the full navigation (so the modal title is right too), and the content view accepts a missing item.
 - A new guard test renders the shell signed in and signed out, with a navigation overlay and an installed app, and opens every sidebar item including Settings and Login.
+- A modal opened within 200 ms of a close no longer loses its URL. `closeModal` cleared the URL on a 200 ms timer and `openModal` did not cancel it, so the modal stayed open with no content. The timer is now cancelled when a modal opens, as the drawer already does.
 
 ## [0.9.0] - 2026-12-02
 
