@@ -30,6 +30,15 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 - Settings sent to first-party frames include `marketplace` (`url`, `apiUrl`) when Shellui Marketplace is on, so Admin can show its Marketplace section. Third-party apps and the desktop app get `null`.
 - SDK: `shellui.marketplace.pinApp(appId, pinned)` (`SHELLUI_MARKETPLACE_PIN`, marketplace frame only), and `source` and `pinned` on listed apps.
 - The CLI adds the marketplace API origin to the shell CSP `connect-src` when `marketplace` is on.
+- Settings > Navigation is now an editor. Drag items by a handle to reorder them or move them between sections, with keyboard and menu alternatives (**Move up**, **Move down**, **Move to**). Rename items and sections in place, add and delete sections, and undo the last changes. Changes save as you go.
+- The sidebar updates at once when you save navigation changes in Settings, with no page refresh. The shell announces a save to its other documents, including other tabs, through a `BroadcastChannel`, and each one reads the saved layout again.
+- The navigation overlay accepts optional `titles`, `sections` and `deletedSectionIds`. Overlays without them keep working. The schema is shared with identity-service. The editor writes only the sections a person created or changed. A path belongs to at most one section (the first wins), and a `group:` section that matches no config section stays visible as its own section. The merge never moves locked items or end-of-sidebar sections, whatever a stored layout says.
+
+### 🚨 Changed
+
+- Upgrade note: a shell older than this release drops `titles`, `sections` and `deletedSectionIds` when it re-saves a navigation layout. Update every shell that shares an account before people edit their layout.
+- `@shellui/core` depends on `@dnd-kit/core`, `@dnd-kit/sortable` and `@dnd-kit/utilities` for drag and drop.
+- `NavigationContext` gains `saveNavigationLayout`, `navigationTitles` and `deletedSectionIds`.
 
 ## [0.9.2] - 2026-12-03
 

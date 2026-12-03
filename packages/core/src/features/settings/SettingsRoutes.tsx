@@ -23,7 +23,7 @@ import { LegalDocumentsPanel } from './components/LegalDocumentsPanel';
 import { Storage } from './components/Storage';
 import { Ai } from './components/Ai';
 import { McpAgents } from './components/McpAgents';
-import { CustomizeNavigation } from './components/InstalledApps';
+import { CustomizeNavigation } from './components/navigationEditor/NavigationEditor';
 import { MarketplaceApps } from './components/MarketplaceApps';
 import { isTauri } from '../../service-worker/register';
 

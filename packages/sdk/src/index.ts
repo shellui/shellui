@@ -798,6 +798,8 @@ export {
 } from './marketplace/capabilities.js';
 export type { MarketplaceAppInfo, MarketplaceInstallRequest } from './marketplace/types.js';
 export {
+  CUSTOM_KEY_PREFIX,
+  GROUP_KEY_PREFIX,
   NAVIGATION_OVERLAY_VERSION,
   OVERLAY_LIMITS,
   RESERVED_PATH_SEGMENTS,
@@ -810,6 +812,7 @@ export {
   validateInstalledApp,
   validateNavigationOverlay,
   type InstalledAppRecordShape,
+  type OverlaySectionShape,
   type NavigationOverlayShape,
   type OverlayRejection,
   type OverlayValidationContext,

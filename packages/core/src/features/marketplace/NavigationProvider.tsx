@@ -27,6 +27,8 @@ import {
 import { useAuth } from '../auth/hooks/useAuth';
 import { flattenNavigationItems } from '../layouts/utils';
 import { movePathInOrder, nextHiddenPaths } from './navigationCustomization';
+import type { LayoutFields } from './navigationLayout';
+import { announceOverlaySaved, onOverlaySaved } from './overlaySync';
 import { ConfigContext } from '../config/ConfigProvider';
 import { isShellDevelopment } from '../security/urlAllowlist';
 import { useConfig } from '../config/useConfig';
@@ -101,6 +103,15 @@ export interface NavigationContextValue {
     path: string,
     hidden: boolean,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Save the order, titles, sections and placement the navigation editor produced. */
+  saveNavigationLayout: (
+    fields: LayoutFields,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** The navigation the config gives, with no layout applied. The editor compares against it. */
+  defaultNavigation: NavigationEntry[];
+  /** Custom item titles by path, and the config sections the person removed. */
+  navigationTitles: Record<string, string>;
+  deletedSectionIds: string[];
   resetNavigation: () => Promise<{ ok: true } | { ok: false; error: string }>;
   /** A removal on this device is in force but not saved to the layout yet. */
   unsavedRemovals: boolean;
@@ -112,6 +123,9 @@ export interface NavigationContextValue {
   /** The layout is kept in identity, so a reset applies on every signed-in device. */
   syncsAcrossDevices: boolean;
 }
+
+const NO_TITLES: Record<string, string> = {};
+const NO_IDS: string[] = [];
 
 export const NavigationContext = createContext<NavigationContextValue | null>(null);
 
@@ -165,6 +179,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const scope = JSON.stringify([session?.userId ?? null, companyId]);
   const signedIn = Boolean(session?.accessToken);
   const scopeRef = useRef<string | null>(null);
+  const [sourceId] = useState(() => Math.random().toString(36).slice(2));
   const [unsavedRemovals, setUnsavedRemovals] = useState(false);
   const setPendingRemovals = useCallback((removals: PendingRemoval[]) => {
     pendingRemovalsRef.current = removals;
@@ -240,6 +255,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     [base, companyApps, customizationOn, marketplace],
   );
   const mergedNavigation = useMemo(() => mergeFor(overlay), [mergeFor, overlay]);
+  const defaultNavigation = useMemo(() => mergeFor(null), [mergeFor]);
 
   /**
    * The only writer of the installed-app registry and the message policy. It runs when the
@@ -286,7 +302,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       ...flattenNavigationItems(base.navigation ?? []),
       createMarketplaceNavigationItem(marketplace.url),
     ];
-    return createNavigationStorageAdapter({
+    const stored = createNavigationStorageAdapter({
       mode: marketplace.navigationCustomization.storage,
       identityConfigured: isIdentityConfigured(base, marketplace.navigationCustomization.apiUrl),
       isSignedIn: () => Boolean(tokenRef.current),
@@ -297,7 +313,24 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       scope: () => ({ userId: userIdRef.current, companyId }),
       validation: () => createOverlayValidationContext({ config: base, staticItems }),
     });
-  }, [base, companyId, marketplace]);
+    // Every stored change reaches the other shell documents, so the sidebar updates live.
+    const announce = () => announceOverlaySaved(scopeRef.current, sourceId);
+    return {
+      ...stored,
+      async save(next: NavigationOverlay) {
+        await stored.save(next);
+        announce();
+      },
+      ...(stored.reset
+        ? {
+            async reset(ifMatch?: string | null) {
+              await stored.reset?.(ifMatch);
+              announce();
+            },
+          }
+        : {}),
+    };
+  }, [base, companyId, marketplace, sourceId]);
 
   /**
    * Another account or company never inherits this one's removals or layout (the adapter keeps
@@ -381,6 +414,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     };
     // Read again only when the scope or the signed-in state changes, not on a token refresh.
   }, [adapter, commitOverlay, customizationOn, loadAttempt, scope, signedIn]);
+
+  // Another document saved a layout: read it again. Own saves are not announced to self.
+  useEffect(() => {
+    if (!adapter || !customizationOn) return;
+    return onOverlaySaved(scope, sourceId, retryLayoutLoad);
+  }, [adapter, customizationOn, retryLayoutLoad, scope, sourceId]);
 
   const syncsAcrossDevices = Boolean(
     marketplace &&
@@ -626,6 +665,31 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       return persist({ ...current, order, updatedAt: new Date().toISOString() });
     },
     [currentOverlay, customizationOn, mergedNavigation, persist],
+  );
+
+  const saveNavigationLayout = useCallback(
+    async (fields: LayoutFields) => {
+      if (!customizationOn)
+        return { ok: false as const, error: 'navigation_customization_disabled' };
+      const current = currentOverlay();
+      const next: NavigationOverlay = {
+        ...current,
+        order: fields.order,
+        updatedAt: new Date().toISOString(),
+      };
+      // Empty fields are left out, as the contract keeps them optional.
+      const optional = {
+        titles: fields.titles,
+        sections: fields.sections,
+        deletedSectionIds: fields.deletedSectionIds,
+      };
+      for (const [key, value] of Object.entries(optional)) {
+        if (Object.keys(value).length) Object.assign(next, { [key]: value });
+        else delete (next as unknown as Record<string, unknown>)[key];
+      }
+      return persist(next);
+    },
+    [currentOverlay, customizationOn, persist],
   );
 
   const setNavigationItemHidden = useCallback(
@@ -910,6 +974,10 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       setAppCapabilities,
       moveNavigationItem,
       setNavigationItemHidden,
+      saveNavigationLayout,
+      defaultNavigation,
+      navigationTitles: overlay?.titles ?? NO_TITLES,
+      deletedSectionIds: overlay?.deletedSectionIds ?? NO_IDS,
       resetNavigation,
       unsavedRemovals,
       layoutReady,
@@ -919,6 +987,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     }),
     [
       customizationOn,
+      defaultNavigation,
       layoutLoadFailed,
       layoutReady,
       libraryApps,
@@ -926,6 +995,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       overlay,
       resetNavigation,
       retryLayoutLoad,
+      saveNavigationLayout,
       setAppCapabilities,
       setAppPinned,
       setNavigationItemHidden,

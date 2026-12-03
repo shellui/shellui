@@ -14,7 +14,10 @@
       "updatedAt": "2026-11-20T02:43:00.000Z"
     }
   ],
-  "order": ["notes"],
+  "order": ["group:main", "custom:work"],
   "hiddenPaths": ["/archive"],
+  "titles": { "notes": "Team notes" },
+  "sections": [{ "id": "custom:work", "title": "Work", "paths": ["notes"] }],
+  "deletedSectionIds": ["group:chrome"],
   "updatedAt": "2026-11-20T02:43:00.000Z"
 }
