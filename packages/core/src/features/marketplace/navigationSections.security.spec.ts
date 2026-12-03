@@ -142,3 +142,59 @@ describe('a crafted layout cannot move fixed entries', () => {
     expect(place(merged, 'home')).toBe(place(plain, 'home'));
   });
 });
+
+describe('a locked item inside a normal config group', () => {
+  const nav: NavigationEntry[] = [
+    { title: 'Main', items: [item('a'), item('lock', { locked: true }), item('b')] },
+    group('Footer', ['docs'], { position: 'end' }),
+  ];
+  const mergeNav = (extra: Partial<NavigationOverlay>) =>
+    mergeNavigationOverlay(nav, overlay(extra), MARKET);
+
+  it('stays in the group when that group is listed with a subset of its items', () => {
+    const merged = mergeNav({
+      sections: [{ id: 'group:main', title: 'Main', paths: ['a'] }],
+    });
+    const main = find(merged, 'group:main');
+    expect(main?.items.map((i) => i.path)).toEqual(['a', 'lock']);
+    expect(merged.some((entry) => 'path' in entry && entry.path === 'lock')).toBe(false);
+  });
+
+  it('stays in a remnant of the group when that group is deleted', () => {
+    const merged = mergeNav({ deletedSectionIds: ['group:main'] });
+    const main = find(merged, 'group:main');
+    expect(main?.items.map((i) => i.path)).toEqual(['lock']);
+    expect(merged.some((entry) => 'path' in entry && entry.path === 'lock')).toBe(false);
+    expect(merged.some((entry) => 'path' in entry && entry.path === 'a')).toBe(true);
+  });
+});
+
+describe('custom sections stay above the bottom of the sidebar', () => {
+  it('keeps the end group and the Marketplace item after a new custom section', () => {
+    const merged = merge({
+      sections: [{ id: 'custom:work', title: 'Work', paths: ['a'] }],
+    });
+    const keys = merged.map((entry) =>
+      'key' in entry ? entry.key : 'path' in entry ? entry.path : '',
+    );
+    expect(keys.indexOf('custom:work')).toBeGreaterThan(-1);
+    expect(keys.indexOf('custom:work')).toBeLessThan(keys.indexOf('group:footer'));
+    expect(keys.indexOf('group:footer')).toBeLessThan(keys.indexOf('marketplace'));
+    expect(keys[keys.length - 2]).toBe('group:footer');
+    expect(keys[keys.length - 1]).toBe('marketplace');
+  });
+
+  it('keeps a trailing Marketplace item last when there is no end group', () => {
+    const nav: NavigationEntry[] = [item('home'), group('Main', ['a', 'b'])];
+    const merged = mergeNavigationOverlay(
+      nav,
+      overlay({ sections: [{ id: 'custom:work', title: 'Work', paths: ['a'] }] }),
+      MARKET,
+    );
+    const keys = merged.map((entry) =>
+      'key' in entry ? entry.key : 'path' in entry ? entry.path : '',
+    );
+    expect(keys.indexOf('custom:work')).toBeLessThan(keys.indexOf('marketplace'));
+    expect(keys[keys.length - 1]).toBe('marketplace');
+  });
+});
