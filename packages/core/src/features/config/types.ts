@@ -62,6 +62,11 @@ export interface NavigationItem {
    */
   safeForAuthToken?: boolean;
   /**
+   * Lets this app change shell settings (theme, language, layout) with
+   * `shellui.settings.update`. Off when omitted. Installed marketplace apps never get it.
+   */
+  canUpdateSettings?: boolean;
+  /**
    * Identity server for this embedded app when it is not the shell `backend`.
    * The shell keeps a separate session and sends this URL plus that session's
    * access token. Omit to use the shell backend and token.

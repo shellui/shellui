@@ -523,7 +523,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
     const settingsMessageFromShell = (
       message: ShellUIMessage,
-      accepts: typeof isShellOwnedFrameMessage = isShellOwnedFrameMessage,
+      accepts: (
+        from: string[],
+        frames: typeof shellui.frameRegistry,
+        origin: string,
+      ) => boolean = isShellOwnedFrameMessage,
     ): boolean => {
       const from = (message.from ?? []).filter(Boolean);
       if (accepts(from, shellui.frameRegistry, window.location.origin)) {
@@ -541,8 +545,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const cleanup = shellui.addMessageListener(
       'SHELLUI_SETTINGS_UPDATED',
       (message: ShellUIMessage) => {
-        // Only the shell's own Settings (and cookie preferences) pages may change settings.
-        if (!settingsMessageFromShell(message, isShellSettingsUpdateSource)) return;
+        // Only the shell's Settings (and cookie preferences) pages and apps with
+        // `canUpdateSettings` may change settings.
+        if (
+          !settingsMessageFromShell(message, (from, frames, origin) =>
+            isShellSettingsUpdateSource(from, frames, origin, config),
+          )
+        )
+          return;
         const payload = message.payload as { settings: Settings };
         const newSettings = payload.settings;
         if (newSettings) {

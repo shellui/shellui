@@ -169,23 +169,31 @@ export function isShellOwnedFrameMessage(
 }
 
 /**
- * Whether a settings update came from the shell window itself or directly from one of the
- * shell's own settings pages: Settings, or the cookie preferences page that edits consent.
- * Any other frame is refused, including other shell pages, installed apps, and relayed messages.
+ * Whether a settings update came from the shell window itself, directly from one of the
+ * shell's own settings pages (Settings, or the cookie preferences page that edits consent),
+ * or directly from a configured navigation app with `canUpdateSettings: true`. Any other
+ * frame is refused, including installed third-party apps and relayed messages.
  */
 export function isShellSettingsUpdateSource(
   from: string[] | undefined,
   frameRegistry: FrameRegistryLike,
   shellOrigin: string,
+  config?: ShellUIConfig,
 ): boolean {
   const hops = (from ?? []).filter(Boolean);
   if (hops.length === 0) return true;
   if (hops.length !== 1) return false;
   const frameSrc = resolveRegisteredFrameSrc(hops, frameRegistry);
   if (!frameSrc) return false;
-  return (
+  if (
     isShellSettingsFrameSrc(frameSrc, shellOrigin, urls.settings) ||
     isShellSettingsFrameSrc(frameSrc, shellOrigin, urls.cookiePreferences)
+  ) {
+    return true;
+  }
+  if (isThirdPartyFrameSrc(frameSrc)) return false;
+  return flattenNavigationItems(config?.navigation ?? []).some(
+    (item) => item.canUpdateSettings === true && isFrameForAppUrl(frameSrc, item.url),
   );
 }
 
