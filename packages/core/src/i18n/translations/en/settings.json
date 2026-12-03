@@ -10,7 +10,7 @@
   "routes": {
     "userAccount": "User account",
     "appearance": "Appearance",
-    "languageAndRegion": "Language & region",
+    "languageAndRegion": "Language and region",
     "updateApp": "Software update",
     "advanced": "Advanced",
     "dataPrivacy": "Data Privacy",
@@ -20,8 +20,7 @@
     "ai": "AI",
     "mcpAgents": "MCP / AI agents",
     "develop": "Develop",
-    "serviceWorker": "Service Worker",
-    "marketplace": "Marketplace"
+    "serviceWorker": "Service Worker"
   },
   "userAccount": {
     "profile": {
@@ -115,7 +114,7 @@
     "themeDescription": "Choose your preferred color scheme (current: {{theme}})",
     "mode": "Mode",
     "modeDescription": "Choose light, dark, or automatic mode.",
-    "colorTheme": "Color Theme",
+    "colorTheme": "Color theme",
     "colorThemeDescription": "Select a color theme. Each theme has light and dark variants.",
     "colorThemeDescriptionSingle": "Your app theme. Light and dark variants follow the mode above.",
     "recommended": "Recommended",
@@ -126,7 +125,7 @@
     }
   },
   "languageAndRegion": {
-    "title": "Language & region",
+    "title": "Language and region",
     "description": "Configure your language and regional settings.",
     "language": "Language",
     "languageDescription": "Choose your preferred language. Changes will be applied immediately.",
@@ -844,10 +843,11 @@
       "cancel": "Cancel"
     },
     "notSavedYet": "A change that takes access away is in force here but NOT saved yet. It is saved with your next change.",
-    "description": "Reorder, rename and group navigation items, hide unlocked items, and manage installed apps. Changes save as you go and the sidebar updates at once. Theme and language stay available.",
+    "description": "Reorder, rename and group navigation items, hide unlocked items, and manage installed apps. Changes save as you go and the sidebar updates at once.",
     "disabled": "Navigation customization is off for this shell.",
     "empty": "No navigation items.",
-    "locked": "Locked. This item stays in navigation.",
+    "locked": "Locked",
+    "lockedHint": "This item stays in the sidebar.",
     "visible": "Show in navigation",
     "visibleFor": "Show {{name}} in navigation",
     "uninstall": "Uninstall",
@@ -865,7 +865,7 @@
     "moveUpShort": "Move up",
     "moveDownShort": "Move down",
     "moveToSection": "Move to {{name}}",
-    "moveToTop": "Move out of its section",
+    "moveToTop": "Move out of section",
     "deleteSection": "Delete section",
     "deleteSectionConfirm": {
       "title": "Delete section \"{{name}}\"?",
@@ -884,27 +884,5 @@
     "undo": "Undo",
     "dragInstructions": "Press Space to pick up. Use the arrow keys to move. Press Space to drop or Escape to cancel.",
     "bottom": "Bottom of sidebar"
-  },
-  "marketplaceApps": {
-    "description": "Applications you installed from Shellui Marketplace, and the ones your admin set for everyone.",
-    "loading": "Loading your applications…",
-    "empty": "No applications yet",
-    "emptyHint": "Apps you install from Shellui Marketplace show up here.",
-    "browse": "Browse Shellui Marketplace",
-    "source": {
-      "user": "Installed by you",
-      "company": "Set by your admin"
-    },
-    "companyHint": "Your admin installed this for everyone. Only an admin can remove it.",
-    "showInSidebar": "Show in sidebar",
-    "showInSidebarFor": "Show {{name}} in sidebar",
-    "uninstall": "Uninstall",
-    "failed": "Your change was not saved. Try again.",
-    "uninstallConfirm": {
-      "title": "Uninstall {{name}}?",
-      "description": "{{name}} leaves your sidebar and My applications. You can install it again from Shellui Marketplace.",
-      "confirm": "Uninstall",
-      "cancel": "Cancel"
-    }
   }
 }

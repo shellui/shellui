@@ -40,6 +40,7 @@ import {
   type LayoutBlock,
   type NavigationLayout,
 } from '../../../marketplace/navigationLayout';
+import { LockIcon } from '../../SettingsIcons';
 import { AppPermissions } from './AppPermissions';
 import { NavigationRow, type RowAction } from './NavigationRow';
 import { NavigationSection } from './NavigationSection';
@@ -95,6 +96,8 @@ export function CustomizeNavigation() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const history = useRef<NavigationLayout[]>([]);
+  /** The section just added, so it scrolls into view and takes focus once it is listed. */
+  const addedSection = useRef<string | null>(null);
   const view = draft ?? layout;
   const busy = !layoutReady;
 
@@ -127,6 +130,17 @@ export function CustomizeNavigation() {
     const previous = history.current.pop();
     if (previous) void save(previous);
   }, [save]);
+
+  useEffect(() => {
+    const key = addedSection.current;
+    if (!key || !layout.blocks.some((block) => block.kind === 'section' && block.key === key))
+      return;
+    addedSection.current = null;
+    const field = document.querySelector<HTMLInputElement>(`[data-section-id="${key}"] input`);
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus();
+    field?.select();
+  }, [layout]);
 
   useEffect(() => {
     if (status !== 'saved') return;
@@ -222,8 +236,7 @@ export function CustomizeNavigation() {
       description: t('customizeNavigation.deleteSectionConfirm.description', {
         count: section.items.length,
       }),
-      mode: 'delete',
-      size: 'sm',
+      mode: 'okCancel',
       okLabel: t('customizeNavigation.deleteSection'),
       cancelLabel: t('customizeNavigation.resetConfirm.cancel'),
       onOk: remove,
@@ -364,16 +377,18 @@ export function CustomizeNavigation() {
             variant="outline"
             size="sm"
             disabled={busy || sectionCount >= OVERLAY_LIMITS.maxSections}
-            onClick={() =>
-              apply(addSection(layout, nextSectionId(layout), t('customizeNavigation.newSection')))
-            }
+            onClick={() => {
+              const key = nextSectionId(layout);
+              addedSection.current = key;
+              apply(addSection(layout, key, t('customizeNavigation.newSection')));
+            }}
           >
             {t('customizeNavigation.addSection')}
           </Button>
           <div className="flex items-center gap-2">
             <span
               aria-live="polite"
-              className="text-xs text-muted-foreground"
+              className="text-xs text-foreground/70"
             >
               {statusText}
               {status === 'failed' ? (
@@ -389,7 +404,7 @@ export function CustomizeNavigation() {
             </span>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
               disabled={history.current.length === 0}
               onClick={undo}
@@ -406,7 +421,6 @@ export function CustomizeNavigation() {
                   title: t(`customizeNavigation.${resetCopy}.title`),
                   description: t(`customizeNavigation.${resetCopy}.description`),
                   mode: 'delete',
-                  size: 'sm',
                   okLabel: t(`customizeNavigation.${resetCopy}.confirm`),
                   cancelLabel: t(`customizeNavigation.${resetCopy}.cancel`),
                   onOk: () => {
@@ -442,7 +456,7 @@ export function CustomizeNavigation() {
               block.kind === 'item' ? (
                 <ul
                   key={block.path}
-                  className="overflow-hidden rounded-xl border border-border"
+                  className="overflow-hidden rounded-xl border border-border dark:border-foreground/20"
                 >
                   {renderItem(block.path, null)}
                 </ul>
@@ -479,11 +493,11 @@ export function CustomizeNavigation() {
       </DndContext>
 
       {fixed.length > 0 ? (
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <section className="overflow-hidden rounded-xl border border-border bg-card dark:border-foreground/20">
           <h3 className="flex h-11 items-center bg-muted/50 px-3 text-sm font-semibold">
             {t('customizeNavigation.bottom')}
           </h3>
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border dark:divide-foreground/15">
             {fixed.map((item) => (
               <li
                 key={item.path}
@@ -491,7 +505,12 @@ export function CustomizeNavigation() {
               >
                 <span className="flex-1 truncate text-sm">{labelOf(item)}</span>
                 {item.locked ? (
-                  <span className="text-xs text-muted-foreground">
+                  <span
+                    title={t('customizeNavigation.lockedHint')}
+                    aria-description={t('customizeNavigation.lockedHint')}
+                    className="flex items-center gap-1 text-xs text-muted-foreground"
+                  >
+                    <LockIcon />
                     {t('customizeNavigation.locked')}
                   </span>
                 ) : (
