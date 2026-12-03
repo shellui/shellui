@@ -19,6 +19,7 @@ const page = vi.hoisted(() => ({
   companyId: '42',
   visibility: 'visible',
   mcpEnabled: true,
+  companyMcpEnabled: true,
   globalIdentity: false,
   globalMcpUrl: 'https://ai.example/mcp',
   statusError: false,
@@ -77,6 +78,7 @@ vi.mock('../hooks/useMcpPersonalStatus', () => ({
   useMcpPersonalStatus: () => ({
     status: {
       mcpEnabled: page.mcpEnabled,
+      companyMcpEnabled: true,
       mcpUrl: null,
       globalMcpUrl: page.globalMcpUrl,
       globalIdentity: page.globalIdentity,

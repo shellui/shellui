@@ -76,18 +76,49 @@ function rankOf(entry: NavigationEntry, order: ReadonlyMap<string, number>): num
   return Math.min(...ranks);
 }
 
-/** Sort by `order`. Fixed entries ignore it and keep the place the config gave them. */
+/**
+ * The bottom of the sidebar: each `position: "end"` group, plus locked items that sit with
+ * them (the Marketplace item). Unlocked items after the end group, such as installed apps,
+ * stay in the start of the list so they can move and join a section.
+ * When there is no end group, the trailing locked items are the bottom.
+ */
+function splitBottom(entries: NavigationEntry[]): {
+  start: NavigationEntry[];
+  bottom: NavigationEntry[];
+} {
+  const endAt = entries.findIndex((entry) => isGroup(entry) && entry.position === 'end');
+  if (endAt < 0) {
+    let at = entries.length;
+    while (at > 0) {
+      const last = entries[at - 1];
+      if (isGroup(last) || last.locked !== true) break;
+      at -= 1;
+    }
+    return { start: entries.slice(0, at), bottom: entries.slice(at) };
+  }
+  const start: NavigationEntry[] = [];
+  const bottom: NavigationEntry[] = [];
+  entries.forEach((entry, index) => {
+    const inBottom =
+      index >= endAt && (isGroup(entry) ? entry.position === 'end' : entry.locked === true);
+    (inBottom ? bottom : start).push(entry);
+  });
+  return { start, bottom };
+}
+
+/** Sort by `order`. Locked items and the bottom of the sidebar keep the place the config gave them. */
 function sortEntries(entries: NavigationEntry[], order: readonly string[]): NavigationEntry[] {
+  const { start, bottom } = splitBottom(entries);
   const index = new Map(order.map((path, position) => [path, position]));
-  const sorted = entries
+  const sorted = start
     .filter((entry) => !isFixedEntry(entry))
     .map((entry, original) => ({ entry, original, rank: rankOf(entry, index) }))
     .sort((a, b) => a.rank - b.rank || a.original - b.original)
     .map((row) => row.entry);
-  entries.forEach((entry, position) => {
+  start.forEach((entry, position) => {
     if (isFixedEntry(entry)) sorted.splice(position, 0, entry);
   });
-  return sorted;
+  return [...sorted, ...bottom];
 }
 
 /** The nav label of an installed app always says it is third-party, so a name cannot pass as the shell. */
@@ -106,21 +137,26 @@ function applySections(
   overlay: NavigationOverlay | null | undefined,
 ): void {
   if (!overlay?.sections?.length && !overlay?.deletedSectionIds?.length) return;
+  // Custom sections belong with the start of the sidebar. The bottom (end group and Marketplace)
+  // is set aside and put back last, so it keeps its config place.
+  const { start, bottom } = splitBottom(entries);
+  const lockedLeftovers = new Map<string, NavigationItem[]>();
   const byPath = new Map<string, NavigationItem>();
   const fixedPaths = new Set<string>();
   const fixedKeys = new Set<string>();
-  for (const entry of entries) {
+  for (const entry of [...start, ...bottom]) {
     if (isGroup(entry)) {
-      if (isFixedEntry(entry)) fixedKeys.add(entry.key as string);
+      if (isFixedEntry(entry) || bottom.includes(entry)) fixedKeys.add(entry.key as string);
       for (const item of entry.items) {
-        byPath.set(item.path, item);
-        if (isFixedEntry(entry) || item.locked) fixedPaths.add(item.path);
+        if (start.includes(entry)) byPath.set(item.path, item);
+        if (isFixedEntry(entry) || item.locked || bottom.includes(entry)) fixedPaths.add(item.path);
       }
     } else {
-      byPath.set(entry.path, entry);
-      if (entry.locked) fixedPaths.add(entry.path);
+      if (start.includes(entry)) byPath.set(entry.path, entry);
+      if (entry.locked || bottom.includes(entry)) fixedPaths.add(entry.path);
     }
   }
+  entries.splice(0, entries.length, ...start);
   // A crafted layout cannot touch fixed entries. A path belongs to the first section that lists it.
   const seen = new Set<string>();
   const sections = (overlay.sections ?? [])
@@ -137,15 +173,26 @@ function applySections(
   const listedIds = new Set(sections.map((section) => section.id));
   const result: NavigationEntry[] = [];
   for (const entry of entries) {
-    if (isFixedEntry(entry)) continue;
+    // A locked top-level item in the start of the sidebar keeps its config place.
+    if (isFixedEntry(entry)) {
+      result.push(entry);
+      continue;
+    }
     if (!isGroup(entry)) {
       if (!seen.has(entry.path)) result.push(entry);
       continue;
     }
     const leftovers = entry.items.filter((item) => !seen.has(item.path));
-    // A listed or removed section gives up its items to the top level.
-    if (listedIds.has(entry.key as string) || deleted.has(entry.key as string)) {
-      result.push(...leftovers);
+    const locked = leftovers.filter((item) => item.locked);
+    const loose = leftovers.filter((item) => !item.locked);
+    // A listed or removed section gives up its unlocked items to the top level.
+    // Locked items stay in the group, at their config place.
+    if (listedIds.has(entry.key as string)) {
+      result.push(...loose);
+      if (locked.length) lockedLeftovers.set(entry.key as string, locked);
+    } else if (deleted.has(entry.key as string)) {
+      result.push(...loose);
+      if (locked.length) result.push({ ...entry, items: locked });
     } else if (leftovers.length > 0) {
       result.push({ ...entry, items: leftovers });
     }
@@ -153,19 +200,26 @@ function applySections(
   for (const section of sections) {
     // A group:* id that matches no config section is shown as a section of its own, so its items
     // never vanish.
-    const source = entries.find((entry) => isGroup(entry) && entry.key === section.id);
+    const source = entries.find(
+      (entry): entry is NavigationGroup => isGroup(entry) && entry.key === section.id,
+    );
+    const listedItems = section.paths.flatMap((path) => byPath.get(path) ?? []);
+    const kept = lockedLeftovers.get(section.id) ?? [];
+    const items = [...listedItems];
+    for (const item of kept) {
+      const index = source
+        ? source.items.findIndex((entry) => entry.path === item.path)
+        : items.length;
+      items.splice(index < 0 ? items.length : Math.min(index, items.length), 0, item);
+    }
     result.push({
       ...(source as NavigationGroup | undefined),
       key: section.id,
       title: section.title,
-      items: section.paths.flatMap((path) => byPath.get(path) ?? []),
+      items,
     });
   }
-  // Fixed entries keep the place the config gave them.
-  entries.forEach((entry, position) => {
-    if (isFixedEntry(entry)) result.splice(position, 0, entry);
-  });
-  entries.splice(0, entries.length, ...result);
+  entries.splice(0, entries.length, ...result, ...bottom);
 }
 
 export function installedAppNavigationItem(
