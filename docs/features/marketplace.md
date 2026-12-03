@@ -69,7 +69,7 @@ Installed apps live under `app/`: the Docs app opens at `#/app/docs`. A config n
 /navigation/0 (Docs): the path "app/docs" uses "app", which the shell reserves for apps installed from the marketplace. Rename it, for example to "docs".
 ```
 
-Only a rebuild fails. A bundle that is already deployed keeps working. A layout saved before this moves its apps, pins, titles, order and sections to `app/<path>` when it loads. Apps your company installed move the same way, with their hidden state, custom title, order and section, as soon as the company library has loaded. If a config item already holds the old path of a company app, those saved entries stay with that item. A bookmark to an installed app's old route, such as `#/docs`, is not redirected.
+Only a rebuild fails. A bundle that is already deployed keeps working. A layout saved before this moves its apps, pins, titles, order and sections to `app/<path>` when it loads. Apps your company installed move the same way, with their hidden state, custom title, order and section, as soon as the company library has loaded. If a config item already holds the old path of a company app, those saved entries stay with that item. If that collision had already given the company app a `-2` suffix (`crm-2`), the hidden state, custom title, order and section membership saved under that path are not moved to `app/crm`. A bookmark to an installed app's old route, such as `#/docs`, is not redirected.
 
 A new install is pinned, and a toast offers to open it. Hover a pinned app in the sidebar to unpin it; the toast offers Undo. An unpinned app stays installed and keeps its route, so My applications in Shellui Marketplace still opens it. When the config has a group titled `Applications`, new apps are added to it.
 

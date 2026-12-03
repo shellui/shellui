@@ -18,12 +18,12 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
-## [Unreleased]
+## [0.9.5] - 2026-12-03
 
 ### 🚨 Changed
 
 - **Breaking for configs:** a navigation item whose path is `app` or starts with `app/` (any case) now fails validation, because the shell keeps `app` for installed apps. The error names the item and suggests a new path, for example `/navigation/0 (Docs): the path "app/docs" uses "app", ... Rename it, for example to "docs".` `shellui add` refuses it too. Rename the item before you rebuild. A bundle that is already deployed keeps working. Only a rebuild fails.
-- Installed apps now live under `app/`: Docs opens at `#/app/docs`. The `app` segment cannot clash with a shell or config route, so **Files** or **Admin** from the directory install like any other app. A layout saved earlier moves its apps, pins, titles, order and sections to `app/<path>` when it loads, and the same goes for apps your company installed: their hidden state, custom title, order and section follow them once the company library has loaded. A bookmark to an installed app's old route, such as `#/docs`, is not redirected.
+- Installed apps now live under `app/`: Docs opens at `#/app/docs`. The `app` segment cannot clash with a shell or config route, so **Files** or **Admin** from the directory install like any other app. A layout saved earlier moves its apps, pins, titles, order and sections to `app/<path>` when it loads, and the same goes for apps your company installed: their hidden state, custom title, order and section follow them once the company library has loaded. A company app whose old path already collided with a config item, and so was saved with a `-2` suffix, is not carried over, so it can lose its hidden state, custom title, order and section membership. A bookmark to an installed app's old route, such as `#/docs`, is not redirected.
 - Settings > Navigation: an installed app shows its source, a **Permissions** group with one line per permission and smaller switches, and **Uninstall** set apart. Uninstall asks first.
 - Sidebar: more room between a pinned app's name and its Unpin button.
 

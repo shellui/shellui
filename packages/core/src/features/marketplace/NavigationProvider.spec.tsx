@@ -1913,6 +1913,43 @@ describe('NavigationProvider library: pins and company apps', () => {
       await expectMigrated();
     });
 
+    it('does not carry over a company app that was saved under a -2 suffix after a path collision', async () => {
+      // Before `app/`, a company CRM whose catalog path was `crm` became `crm-2` when the config
+      // already had a CRM item. It now lives at `app/crm`. The keys under `crm-2` stay put.
+      service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+      server.overlay = {
+        version: 1,
+        installedApps: [],
+        order: ['crm-2'],
+        hiddenPaths: ['crm-2'],
+        titles: { 'crm-2': 'Sales' },
+        sections: [{ id: 'custom:work', title: 'Work', paths: ['crm-2'] }],
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      };
+      page.config = makeConfig('api');
+      page.config.navigation = [
+        ...(page.config.navigation ?? []),
+        { label: 'CRM', path: 'crm', url: 'https://intranet.example/crm' },
+      ];
+      page.session = { accessToken: 'token', userId: 'u1' };
+      installFakeServer();
+      mount();
+      await flush();
+      await flush();
+      expect(api.libraryApps).toMatchObject([
+        { id: 'crm', source: 'company', path: 'app/crm', pinned: true },
+      ]);
+      expect(api.navigationTitles).toEqual({ 'crm-2': 'Sales' });
+      const company = crmEntry();
+      expect(company).toBeDefined();
+      expect(company).not.toHaveProperty('hidden');
+      expect(company?.label).not.toMatchObject({ en: 'Sales (third-party)' });
+      expect(section()).toBeUndefined();
+      expect((shownNavigation ?? []).some((entry) => 'path' in entry && entry.path === 'crm')).toBe(
+        true,
+      );
+    });
+
     it('leaves a path that a static item holds with that item', async () => {
       service.library = { enabled: true, admin: false, companyApps: [companyApp] };
       server.overlay = { ...legacyLayout(), hiddenPaths: ['about'], titles: { about: 'Us' } };
