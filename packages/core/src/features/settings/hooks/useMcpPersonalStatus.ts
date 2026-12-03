@@ -7,6 +7,7 @@ import { isMcpAgentsSettingsEligible } from '../utils/isMcpAgentsSettingsEligibl
 export type McpPersonalStatusState = {
   status: McpPersonalStatus | null;
   mcpEnabled: boolean | null;
+  companyMcpEnabled: boolean | null;
   loading: boolean;
   navPending: boolean;
   error: boolean;
@@ -77,7 +78,8 @@ export function useMcpPersonalStatus(
   }, [eligible, cacheInput, tick]);
 
   const mcpEnabled = status ? status.mcpEnabled : loading ? null : false;
+  const companyMcpEnabled = status ? status.companyMcpEnabled : loading ? null : true;
   const navPending = eligible && mcpEnabled === null;
 
-  return { status, mcpEnabled, loading, navPending, error, refresh };
+  return { status, mcpEnabled, companyMcpEnabled, loading, navPending, error, refresh };
 }

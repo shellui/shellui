@@ -22,6 +22,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### ✨ Feature
 
+- When a company turns MCP off, the shell hides Settings → AI, MCP agents, and the on-device AI host. The flag comes from `GET /api/v1/mcp/personal/status` (`company_mcp_enabled`). Older identity versions that omit the field keep AI visible.
 - Settings > Navigation is now an editor. Drag items by a handle to reorder them or move them between sections, with keyboard and menu alternatives (**Move up**, **Move down**, **Move to**). Rename items and sections in place, add and delete sections, and undo the last changes. Changes save as you go.
 - The sidebar updates at once when you save navigation changes in Settings, with no page refresh. The shell announces a save to its other documents, including other tabs, through a `BroadcastChannel`, and each one reads the saved layout again.
 - The navigation overlay accepts optional `titles`, `sections` and `deletedSectionIds`. Overlays without them keep working. The schema is shared with identity-service. The editor writes only the sections a person created or changed. A path belongs to at most one section (the first wins), and a `group:` section that matches no config section stays visible as its own section. The merge never moves locked items or end-of-sidebar sections, whatever a stored layout says.

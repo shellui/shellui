@@ -37,6 +37,7 @@ describe('loadMcpPersonalStatus', () => {
     vi.stubGlobal('sessionStorage', memoryStorage());
     const fetchSpy = vi.spyOn(personalAgentsApi, 'fetchMcpPersonalStatus').mockResolvedValue({
       mcpEnabled: true,
+      companyMcpEnabled: true,
       mcpUrl: 'https://ai.test/mcp',
       globalMcpUrl: null,
     });
@@ -51,7 +52,12 @@ describe('loadMcpPersonalStatus', () => {
     const [a, b] = await Promise.all([loadMcpPersonalStatus(input), loadMcpPersonalStatus(input)]);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(a).toEqual({ mcpEnabled: true, mcpUrl: 'https://ai.test/mcp', globalMcpUrl: null });
+    expect(a).toEqual({
+      mcpEnabled: true,
+      companyMcpEnabled: true,
+      mcpUrl: 'https://ai.test/mcp',
+      globalMcpUrl: null,
+    });
     expect(b).toEqual(a);
     expect(
       readMcpPersonalStatusCache({
@@ -59,7 +65,12 @@ describe('loadMcpPersonalStatus', () => {
         backendUrl: 'https://id.example.com',
         companyId: '1',
       }),
-    ).toEqual({ mcpEnabled: true, mcpUrl: 'https://ai.test/mcp', globalMcpUrl: null });
+    ).toEqual({
+      mcpEnabled: true,
+      companyMcpEnabled: true,
+      mcpUrl: 'https://ai.test/mcp',
+      globalMcpUrl: null,
+    });
   });
 
   it('returns null without calling identity when prerequisites are missing', async () => {

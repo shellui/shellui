@@ -99,6 +99,7 @@ describe('isGlobalIdentitySession', () => {
     expect(
       isGlobalIdentitySession({
         mcpEnabled: true,
+        companyMcpEnabled: true,
         mcpUrl: null,
         globalMcpUrl: null,
         globalIdentity: false,
@@ -107,13 +108,19 @@ describe('isGlobalIdentitySession', () => {
   });
 
   it('is false when globalIdentity is omitted or false', () => {
-    expect(isGlobalIdentitySession({ mcpEnabled: true, mcpUrl: null, globalMcpUrl: null })).toBe(
-      false,
-    );
+    expect(
+      isGlobalIdentitySession({
+        mcpEnabled: true,
+        companyMcpEnabled: true,
+        mcpUrl: null,
+        globalMcpUrl: null,
+      }),
+    ).toBe(false);
     expect(isGlobalIdentitySession(null)).toBe(false);
     expect(
       isGlobalIdentitySession({
         mcpEnabled: true,
+        companyMcpEnabled: true,
         mcpUrl: null,
         globalMcpUrl: null,
         globalIdentity: true,

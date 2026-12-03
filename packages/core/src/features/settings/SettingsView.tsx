@@ -37,6 +37,7 @@ import { useAuth } from '../auth/hooks/useAuth';
 import { getLegalDocuments } from '../legal/legalDocuments';
 import { shouldShowStorageSettings } from './utils/shouldShowStorageSettings';
 import { isAiFeatureEnabled } from '../ai/isAiFeatureEnabled';
+import { shouldShowShellAi } from '../ai/shouldShowShellAi';
 import { normalizeMarketplaceConfig } from '../marketplace/normalizeMarketplaceConfig';
 import { useMcpPersonalStatus } from './hooks/useMcpPersonalStatus';
 import { shouldShowMcpAgentsSettings } from './utils/shouldShowMcpAgentsSettings';
@@ -49,12 +50,11 @@ export const SettingsView = () => {
   const { user, session, logout, isAuthenticated, supportsAccountDeletion, supportsProfileUpdate } =
     useAuth();
   const { t, i18n } = useTranslation('settings');
-  const { mcpEnabled: mcpAgentsNavEnabled, navPending: mcpAgentsNavPending } = useMcpPersonalStatus(
-    config,
-    session?.accessToken ?? null,
-    isAuthenticated,
-    user?.id ?? null,
-  );
+  const {
+    mcpEnabled: mcpAgentsNavEnabled,
+    companyMcpEnabled,
+    navPending: mcpAgentsNavPending,
+  } = useMcpPersonalStatus(config, session?.accessToken ?? null, isAuthenticated, user?.id ?? null);
   // Re-check isTauri after mount and after a short delay so we catch late-injected __TAURI__ in dev
   const [isTauriEnv, setIsTauriEnv] = useState(() => isTauri());
 
@@ -97,7 +97,7 @@ export const SettingsView = () => {
     if (getLegalDocuments(config).length === 0) {
       routes = routes.filter((route) => route.path !== 'legal-documents');
     }
-    if (!isAiFeatureEnabled(config)) {
+    if (!shouldShowShellAi(config, companyMcpEnabled)) {
       routes = routes.filter((route) => route.path !== 'ai');
     }
     if (
@@ -109,7 +109,8 @@ export const SettingsView = () => {
     ) {
       routes = routes.filter((route) => route.path !== 'mcp-agents');
     }
-    const aiEnabledForStorage = isAiFeatureEnabled(config) && settings.ai?.enabled !== false;
+    const aiEnabledForStorage =
+      isAiFeatureEnabled(config) && companyMcpEnabled !== false && settings.ai?.enabled !== false;
     if (
       !shouldShowStorageSettings({
         config,
@@ -124,7 +125,14 @@ export const SettingsView = () => {
       routes = routes.filter((route) => route.path !== 'navigation');
     }
     return routes;
-  }, [filteredRoutes, config, isAuthenticated, settings.ai?.enabled, mcpAgentsNavEnabled]);
+  }, [
+    filteredRoutes,
+    config,
+    isAuthenticated,
+    settings.ai?.enabled,
+    mcpAgentsNavEnabled,
+    companyMcpEnabled,
+  ]);
 
   // Application settings from navigation items with settings URL
   const applicationRoutes = useMemo(() => {
