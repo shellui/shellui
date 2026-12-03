@@ -808,6 +808,7 @@ export {
   isPrivateOrLoopbackHost,
   hasPathTraversal,
   installedAppPath,
+  renameOverlayPaths,
   isReservedAppPath,
   normalizeInstalledAppPath,
   slugifyPath,

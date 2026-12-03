@@ -8,6 +8,7 @@ import {
   hasPathTraversal,
   isPrivateOrLoopbackHost,
   isReservedAppPath,
+  renameOverlayPaths,
   validateInstalledApp,
   validateNavigationOverlay,
 } from './overlayContract.js';
@@ -289,5 +290,45 @@ describe('reserved paths and hosts', () => {
         expect(validateInstalledApp(app, { ...context, allowLocalhost }).ok).toBe(false);
       }
     }
+  });
+});
+
+describe('renameOverlayPaths', () => {
+  const layout = () => ({
+    order: ['home', 'crm'],
+    hiddenPaths: ['crm'],
+    pinnedPaths: ['crm', 'app/crm'],
+    titles: { crm: 'Sales', home: 'Start' },
+    sections: [{ id: 'custom:work', title: 'Work', paths: ['crm', 'app/crm', 'home'] }],
+  });
+  const moved = new Map([['crm', 'app/crm']]);
+
+  it('re-keys every list, the titles and the section members, without repeats', () => {
+    expect(renameOverlayPaths(layout(), moved)).toEqual({
+      order: ['home', 'app/crm'],
+      hiddenPaths: ['app/crm'],
+      pinnedPaths: ['app/crm'],
+      titles: { 'app/crm': 'Sales', home: 'Start' },
+      sections: [{ id: 'custom:work', title: 'Work', paths: ['app/crm', 'home'] }],
+    });
+  });
+
+  it('keeps a title already saved under the new path', () => {
+    const next = renameOverlayPaths(
+      { ...layout(), titles: { crm: 'Old', 'app/crm': 'Kept' } },
+      moved,
+    );
+    expect(next.titles).toEqual({ 'app/crm': 'Kept' });
+  });
+
+  it('returns the same object when nothing moves', () => {
+    const value = layout();
+    expect(renameOverlayPaths(value, new Map())).toBe(value);
+    expect(renameOverlayPaths(value, new Map([['other', 'app/other']]))).toBe(value);
+  });
+
+  it('adds no pins or titles the layout did not have', () => {
+    const next = renameOverlayPaths({ order: ['crm'], hiddenPaths: [] }, moved);
+    expect(next).toEqual({ order: ['app/crm'], hiddenPaths: [] });
   });
 });

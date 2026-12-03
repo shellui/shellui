@@ -21,6 +21,7 @@ import {
   MARKETPLACE_PIN,
   MARKETPLACE_PIN_RESULT,
   MARKETPLACE_UNINSTALL,
+  renameOverlayPaths,
   MARKETPLACE_UNINSTALL_RESULT,
   type ShellUIMessage,
 } from '@shellui/sdk';
@@ -44,7 +45,7 @@ import {
   mergeNavigationOverlay,
   type NavigationEntry,
 } from './mergeNavigation';
-import { companyRecords, fetchLibrary, reportInstall } from './library';
+import { companyPathMoves, companyRecords, fetchLibrary, reportInstall } from './library';
 import { marketplaceOrigin, normalizeMarketplaceConfig } from './normalizeMarketplaceConfig';
 import {
   applyPendingRemovals,
@@ -214,18 +215,32 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [apiUrl, customizationOn, scope, signedIn]);
+  const staticItems = useMemo(
+    () =>
+      marketplace
+        ? [
+            ...flattenNavigationItems(base.navigation ?? []),
+            createMarketplaceNavigationItem(marketplace.url),
+          ]
+        : [],
+    [base, marketplace],
+  );
   const companyApps = useMemo<InstalledAppRecord[]>(() => {
     if (!marketplace || !customizationOn || library.apps.length === 0) return [];
-    const staticItems = flattenNavigationItems(base.navigation ?? []);
-    const marketplaceItem = createMarketplaceNavigationItem(marketplace.url);
     return companyRecords(library.apps, {
       allowThirdParty: marketplace.allowThirdParty,
-      validation: createOverlayValidationContext({
-        staticItems: [...staticItems, marketplaceItem],
-      }),
-      takenPaths: new Set([...staticItems.map((item) => item.path), marketplaceItem.path]),
+      validation: createOverlayValidationContext({ staticItems }),
+      takenPaths: new Set(staticItems.map((item) => item.path)),
     });
-  }, [base, customizationOn, library.apps, marketplace]);
+  }, [customizationOn, library.apps, marketplace, staticItems]);
+  // Company apps lived at `crm` before `app/crm`. Their saved hidden state, title, order and
+  // section follow them, whichever of the layout and the library arrives first.
+  const companyMoves = useMemo(
+    () => companyPathMoves(companyApps, new Set(staticItems.map((item) => item.path))),
+    [companyApps, staticItems],
+  );
+  const companyMovesRef = useRef(companyMoves);
+  companyMovesRef.current = companyMoves;
   const companyAppsRef = useRef<InstalledAppRecord[]>([]);
   companyAppsRef.current = companyApps;
 
@@ -281,6 +296,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
   const commitOverlay = useCallback(
     (next: NavigationOverlay) => {
+      next = renameOverlayPaths(next, companyMovesRef.current);
       commitSeqRef.current += 1;
       overlayRef.current = next;
       syncSecurity(next);
@@ -289,6 +305,11 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     [syncSecurity],
   );
 
+  useLayoutEffect(() => {
+    const current = overlayRef.current;
+    if (current && renameOverlayPaths(current, companyMoves) !== current) commitOverlay(current);
+  }, [commitOverlay, companyMoves]);
+
   const effectiveConfig = useMemo(() => {
     if (!marketplace) return base;
     return { ...base, navigation: mergedNavigation };
@@ -296,10 +317,6 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
   const adapter = useMemo(() => {
     if (!marketplace) return null;
-    const staticItems = [
-      ...flattenNavigationItems(base.navigation ?? []),
-      createMarketplaceNavigationItem(marketplace.url),
-    ];
     const stored = createNavigationStorageAdapter({
       mode: marketplace.navigationCustomization.storage,
       identityConfigured: isIdentityConfigured(base, marketplace.navigationCustomization.apiUrl),
@@ -328,7 +345,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
           }
         : {}),
     };
-  }, [base, companyId, marketplace, sourceId]);
+  }, [base, companyId, marketplace, sourceId, staticItems]);
 
   /**
    * Another account or company never inherits this one's removals or layout (the adapter keeps
@@ -789,7 +806,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         if (error !== 'confirmation_declined') {
           // eslint-disable-next-line no-console -- the marketplace page only gets the key
           console.error(
-            `[Shellui] Install of "${appId}" failed at ${step}: ${error}`,
+            // The id comes from the page, so it is cut short in the log.
+            `[Shellui] Install of "${appId.slice(0, 64)}" failed at ${step}: ${error}`,
             detail ?? '',
           );
         }
@@ -804,27 +822,28 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       // The company turned member installs off. The service refuses them as well.
       if (!libraryEnabledRef.current) return fail('company', 'marketplace_disabled');
       installLockRef.current = true;
+      let step = 'validate';
       try {
         const current = currentOverlay();
-        const staticItems = flattenNavigationItems(base.navigation ?? []);
-        const marketplaceItem = createMarketplaceNavigationItem(marketplace.url);
         const prepared = prepareInstall(request, {
           allowThirdParty: marketplace.allowThirdParty,
-          validation: createOverlayValidationContext({
-            staticItems: [...staticItems, marketplaceItem],
-          }),
+          validation: createOverlayValidationContext({ staticItems }),
           takenPaths: new Set([
             ...staticItems.map((item) => item.path),
             ...current.installedApps.map((app) => app.path),
             ...companyAppsRef.current.map((app) => app.path),
-            marketplaceItem.path,
           ]),
           existing: current.installedApps.find((app) => app.id === appId) ?? null,
         });
         if (!prepared.ok) {
-          return fail('validate', prepared.error, { url: request.url, path: request.path });
+          // Only the origin of the url is logged, never a query or a fragment.
+          return fail('validate', prepared.error, {
+            origin: URL.canParse(String(request.url)) ? new URL(String(request.url)).origin : null,
+            path: String(request.path).slice(0, 200),
+          });
         }
         const at = scopeRef.current;
+        step = 'confirm';
         const accepted = await askConfirm(prepared.summary);
         // The dialog is closed when the account or company changes; it never installs for
         // the next one.
@@ -832,6 +851,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         if (!accepted) return fail('confirm', 'confirmation_declined');
         // Signed in: the service checks the company switch before the shell saves.
         const token = tokenRef.current;
+        step = 'company';
         if (token) {
           const allowed = await reportInstall(
             marketplace.apiUrl,
@@ -864,6 +884,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
             : {}),
           updatedAt: record.updatedAt,
         };
+        step = 'save';
         const saved = await persist(next);
         if (!saved.ok) return fail('save', saved.error);
         shellui.toast({
@@ -879,12 +900,20 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         });
         return { ok: true as const, app: stored };
       } catch (error) {
-        return fail('save', 'install_failed', error);
+        return fail(step, 'install_failed', error);
       } finally {
         installLockRef.current = false;
       }
     },
-    [askConfirm, base, currentOverlay, customizationOn, marketplace, persist, setPendingRemovals],
+    [
+      askConfirm,
+      currentOverlay,
+      customizationOn,
+      marketplace,
+      persist,
+      setPendingRemovals,
+      staticItems,
+    ],
   );
 
   useEffect(() => {

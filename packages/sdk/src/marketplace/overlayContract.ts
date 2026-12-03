@@ -94,6 +94,11 @@ export interface OverlaySectionShape {
   paths: string[];
 }
 
+type PathKeyedOverlay = Pick<
+  NavigationOverlayShape,
+  'order' | 'hiddenPaths' | 'pinnedPaths' | 'titles' | 'sections'
+>;
+
 export interface NavigationOverlayShape<App = InstalledAppRecordShape> {
   version: 1;
   installedApps: App[];
@@ -474,6 +479,51 @@ function readDeleted(value: unknown, strict: boolean): string[] | null {
   return strict && valid.length !== ids.length ? null : valid;
 }
 
+/**
+ * Re-key an overlay after apps changed path: `order`, `hiddenPaths`, `pinnedPaths`, custom titles
+ * and section members follow `moved` (old path to new path). A path that is already listed under
+ * its new name keeps that entry. Returns the same object when nothing moves.
+ */
+export function renameOverlayPaths<T extends PathKeyedOverlay>(
+  overlay: T,
+  moved: ReadonlyMap<string, string>,
+): T {
+  const lists = [
+    overlay.order,
+    overlay.hiddenPaths,
+    overlay.pinnedPaths ?? [],
+    Object.keys(overlay.titles ?? {}),
+    ...(overlay.sections ?? []).map((section) => section.paths),
+  ];
+  if (moved.size === 0 || !lists.some((paths) => paths.some((path) => moved.has(path)))) {
+    return overlay;
+  }
+  const rename = (paths: readonly string[]) => [
+    ...new Set(paths.map((path) => moved.get(path) ?? path)),
+  ];
+  const { titles, sections, pinnedPaths } = overlay;
+  return {
+    ...overlay,
+    order: rename(overlay.order),
+    hiddenPaths: rename(overlay.hiddenPaths),
+    ...(pinnedPaths ? { pinnedPaths: rename(pinnedPaths) } : {}),
+    ...(titles
+      ? {
+          // Titles under an old path go first, so a title already kept under the new path wins.
+          titles: Object.fromEntries([
+            ...Object.entries(titles)
+              .filter(([path]) => moved.has(path))
+              .map(([path, title]) => [moved.get(path), title]),
+            ...Object.entries(titles).filter(([path]) => !moved.has(path)),
+          ]),
+        }
+      : {}),
+    ...(sections
+      ? { sections: sections.map((section) => ({ ...section, paths: rename(section.paths) })) }
+      : {}),
+  };
+}
+
 export type OverlayValidation =
   | { ok: true; overlay: NavigationOverlayShape; dropped: number }
   | { ok: false; error: OverlayRejection };
@@ -546,31 +596,24 @@ export function validateNavigationOverlay(
     const before = normalizeInstalledAppPath((entry as { path?: unknown }).path);
     if (before && before !== result.app.path) moved.set(before, result.app.path);
   }
-  const move = (path: string) => moved.get(path) ?? path;
-
   const updatedAt = timestamp(payload.updatedAt, context.now) ?? context.now;
   return {
     ok: true,
     dropped,
-    overlay: {
-      version: NAVIGATION_OVERLAY_VERSION,
-      installedApps,
-      order: (order ?? []).map(move),
-      hiddenPaths: (hiddenPaths ?? []).map(move),
-      // A bad list reads as no pins at all, so nothing shows that the person did not pin.
-      ...(pinnedPaths === undefined ? {} : { pinnedPaths: (pinnedPaths ?? []).map(move) }),
-      ...(titles && Object.keys(titles).length
-        ? {
-            titles: Object.fromEntries(
-              Object.entries(titles).map(([key, title]) => [move(key), title]),
-            ),
-          }
-        : {}),
-      ...(sections?.length
-        ? { sections: sections.map((section) => ({ ...section, paths: section.paths.map(move) })) }
-        : {}),
-      ...(deletedSectionIds?.length ? { deletedSectionIds } : {}),
-      updatedAt,
-    },
+    overlay: renameOverlayPaths(
+      {
+        version: NAVIGATION_OVERLAY_VERSION,
+        installedApps,
+        order: order ?? [],
+        hiddenPaths: hiddenPaths ?? [],
+        // A bad list reads as no pins at all, so nothing shows that the person did not pin.
+        ...(pinnedPaths === undefined ? {} : { pinnedPaths: pinnedPaths ?? [] }),
+        ...(titles && Object.keys(titles).length ? { titles } : {}),
+        ...(sections?.length ? { sections } : {}),
+        ...(deletedSectionIds?.length ? { deletedSectionIds } : {}),
+        updatedAt,
+      },
+      moved,
+    ),
   };
 }
