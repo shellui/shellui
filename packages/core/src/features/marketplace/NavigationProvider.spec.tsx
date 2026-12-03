@@ -1739,7 +1739,6 @@ describe('NavigationProvider library: pins and company apps', () => {
   it('refuses an install when the company turned member installs off', async () => {
     service.library = { enabled: false, admin: false, companyApps: [] };
     await mountSignedIn();
-    dialog.props = null;
     await requestInstall('notes', ['ui']);
     expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'marketplace_disabled' });
     expect(dialog.props?.summary ?? null).toBeNull();
