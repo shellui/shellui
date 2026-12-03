@@ -10,6 +10,7 @@ export type McpPersonalStatusCacheScope = {
 
 type McpPersonalStatusCacheEntry = McpPersonalStatusCacheScope & {
   mcpEnabled: boolean;
+  companyMcpEnabled: boolean;
   mcpUrl: string | null;
   globalMcpUrl: string | null;
   globalIdentity?: boolean;
@@ -44,6 +45,7 @@ const parseCacheEntry = (raw: string): McpPersonalStatusCacheEntry | null => {
       backendUrl,
       companyId,
       mcpEnabled: parsed.mcpEnabled,
+      companyMcpEnabled: parsed.companyMcpEnabled !== false,
       mcpUrl,
       globalMcpUrl,
       ...(globalIdentity !== undefined ? { globalIdentity } : {}),
@@ -67,6 +69,7 @@ export const readMcpPersonalStatusCache = (
   if (!entry || !scopesMatch(entry, scope)) return null;
   return {
     mcpEnabled: entry.mcpEnabled,
+    companyMcpEnabled: entry.companyMcpEnabled,
     mcpUrl: entry.mcpUrl,
     globalMcpUrl: entry.globalMcpUrl,
     ...(entry.globalIdentity !== undefined ? { globalIdentity: entry.globalIdentity } : {}),
@@ -81,6 +84,7 @@ export const writeMcpPersonalStatusCache = (
   const entry: McpPersonalStatusCacheEntry = {
     ...scope,
     mcpEnabled: status.mcpEnabled,
+    companyMcpEnabled: status.companyMcpEnabled,
     mcpUrl: status.mcpUrl,
     globalMcpUrl: status.globalMcpUrl,
     ...(status.globalIdentity !== undefined ? { globalIdentity: status.globalIdentity } : {}),

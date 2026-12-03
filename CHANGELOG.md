@@ -18,6 +18,12 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### ✨ Feature
+
+- When a company turns MCP off, the shell hides Settings → AI, MCP agents, and the on-device AI host. The flag comes from `GET /api/v1/mcp/personal/status` (`company_mcp_enabled`). Older identity versions that omit the field keep AI visible.
+
 ## [0.9.1] - 2026-12-02
 
 ### 🐛 Bug Fixes

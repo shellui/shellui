@@ -99,6 +99,7 @@ describe('isGlobalIdentitySession', () => {
     expect(
       isGlobalIdentitySession({
         mcpEnabled: true,
+        companyMcpEnabled: true,
         mcpUrl: null,
         globalMcpUrl: null,
         globalIdentity: false,
@@ -114,6 +115,7 @@ describe('isGlobalIdentitySession', () => {
     expect(
       isGlobalIdentitySession({
         mcpEnabled: true,
+        companyMcpEnabled: true,
         mcpUrl: null,
         globalMcpUrl: null,
         globalIdentity: true,
