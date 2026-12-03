@@ -12,7 +12,6 @@ const validation = {
   now: '2026-01-01T00:00:00.000Z',
   shellOrigin: 'https://shell.example',
   staticOrigins: new Set<string>(['https://home.example']),
-  reservedPaths: ['/admin', '/__settings', '/files'],
 };
 
 const baseOptions = {
@@ -110,28 +109,28 @@ describe('prepareInstall', () => {
     });
   });
 
-  it('refuses reserved and traversing paths', () => {
-    for (const path of [
-      'admin',
-      'Admin/users',
-      '__settings',
-      'legal/privacy-policy',
-      'files',
-      'login',
-      'settings',
-      'marketplace',
-      '../etc',
-      'a/../b',
-      '%2e%2e/x',
-    ]) {
+  it('refuses traversing paths', () => {
+    for (const path of ['../etc', 'a/../b', '%2e%2e/x']) {
       expect(prepareInstall({ ...notes, path }, baseOptions)).toMatchObject({ ok: false });
     }
-    expect(prepareInstall({ ...notes, path: 'adminx' }, baseOptions)).toMatchObject({ ok: true });
   });
 
-  it('takes an unused path next to a static one', () => {
-    const prepared = prepareInstall({ ...notes, path: 'home' }, baseOptions);
-    expect(prepared.ok && prepared.record.path).toBe('home-2');
+  it('installs under app/, so a catalog path never takes a shell route', () => {
+    for (const [path, expected] of [
+      ['admin', 'app/admin'],
+      ['/files', 'app/files'],
+      ['legal/privacy-policy', 'app/legal/privacy-policy'],
+      ['app/docs', 'app/docs'],
+    ]) {
+      const prepared = prepareInstall({ ...notes, path }, baseOptions);
+      expect(prepared.ok && prepared.record.path).toBe(expected);
+    }
+  });
+
+  it('takes an unused path next to a taken one', () => {
+    const options = { ...baseOptions, takenPaths: new Set(['app/notes']) };
+    const prepared = prepareInstall({ ...notes, path: 'notes' }, options);
+    expect(prepared.ok && prepared.record.path).toBe('app/notes-2');
   });
 
   it('asks again when an installed id changes origin, url, or capabilities', () => {

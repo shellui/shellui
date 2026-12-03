@@ -27,6 +27,7 @@ export const OFFICIAL_APP_ORIGINS = [
  */
 export const RESERVED_NAV_SEGMENTS = [
   'admin',
+  'app',
   '__settings',
   'legal',
   'files',

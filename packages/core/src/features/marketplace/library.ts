@@ -1,6 +1,6 @@
 import type { InstalledAppRecord } from './overlay';
 import { prepareInstall, type MarketplaceInstallRequest } from './installApp';
-import type { OverlayValidationContext } from '@shellui/sdk';
+import { INSTALLED_APP_SEGMENT, type OverlayValidationContext } from '@shellui/sdk';
 
 /** What `GET {apiUrl}/api/library` answers for a signed-in person. */
 export interface MarketplaceLibrary {
@@ -55,6 +55,24 @@ export function companyRecords(
     records.push(prepared.record);
   }
   return records;
+}
+
+/**
+ * Where company apps lived before installed apps moved under `app/` (`crm` is now `app/crm`).
+ * Their hidden state, titles, order and sections are still saved under the old path. A path a
+ * static item holds is left alone: it belongs to that item.
+ */
+export function companyPathMoves(
+  apps: readonly InstalledAppRecord[],
+  staticPaths: ReadonlySet<string>,
+): Map<string, string> {
+  const moves = new Map<string, string>();
+  const prefix = `${INSTALLED_APP_SEGMENT}/`;
+  for (const { path } of apps) {
+    const before = path.toLowerCase().startsWith(prefix) ? path.slice(prefix.length) : '';
+    if (before && !staticPaths.has(before)) moves.set(before, path);
+  }
+  return moves;
 }
 
 async function call(url: string, token: string, init: RequestInit = {}): Promise<Response> {

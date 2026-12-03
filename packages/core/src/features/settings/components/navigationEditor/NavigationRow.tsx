@@ -91,7 +91,11 @@ export function NavigationRow({
         <span className="hidden max-w-32 truncate font-mono text-xs text-muted-foreground sm:inline">
           {path}
         </span>
-        {badge ? <span className="text-xs text-muted-foreground">{badge}</span> : null}
+        {badge ? (
+          <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            {badge}
+          </span>
+        ) : null}
         <Switch
           checked={!hidden}
           disabled={disabled}

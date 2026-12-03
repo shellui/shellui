@@ -1,6 +1,6 @@
 import {
   hasPathTraversal,
-  isReservedAppPath,
+  installedAppPath,
   normalizeInstalledAppPath,
   sanitizeCapabilityList,
   slugifyPath,
@@ -104,11 +104,10 @@ export function prepareInstall(
   const existing = options.existing ?? null;
   const rawPath = typeof request.path === 'string' && request.path.trim() ? request.path : id;
   if (hasPathTraversal(rawPath)) return { ok: false, error: 'invalid_request' };
-  const desired = existing?.path ?? normalizeInstalledAppPath(slugifyPath(rawPath));
-  if (!desired) return { ok: false, error: 'invalid_request' };
-  if (isReservedAppPath(desired, options.validation.reservedPaths)) {
-    return { ok: false, error: 'path_reserved' };
-  }
+  const slug = normalizeInstalledAppPath(slugifyPath(rawPath));
+  if (!slug) return { ok: false, error: 'invalid_request' };
+  // Under `app/`, so `files` or `admin` from a catalog never clash with a shell route.
+  const desired = existing?.path ?? installedAppPath(slug);
   const taken = new Set(options.takenPaths);
   if (existing) taken.delete(existing.path);
   const path = existing ? existing.path : allocatePath(desired, taken);

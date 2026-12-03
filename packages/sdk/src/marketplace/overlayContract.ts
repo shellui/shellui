@@ -43,12 +43,19 @@ export const THIRD_PARTY_CAPABILITIES: readonly AppCapability[] = [
 ];
 
 /**
- * First path segments an installed app can never take, compared case-insensitively.
- * The shell adds its own routes (`urls`, the admin path) on top. Keep in step with
- * `RESERVED_PATH_SEGMENTS` in identity-service.
+ * Every installed app lives under this first path segment (`app/docs`), so it can never take a
+ * route of the shell or of its config.
+ */
+export const INSTALLED_APP_SEGMENT = 'app';
+
+/**
+ * First path segments the shell keeps for itself, compared case-insensitively. Config navigation
+ * and `shellui add` never take them. `app` holds installed apps. Identity-service checks the
+ * first segment of an installed path against its own list, which must not hold `app`.
  */
 export const RESERVED_PATH_SEGMENTS: readonly string[] = [
   'admin',
+  INSTALLED_APP_SEGMENT,
   '__settings',
   'legal',
   'files',
@@ -87,6 +94,11 @@ export interface OverlaySectionShape {
   paths: string[];
 }
 
+type PathKeyedOverlay = Pick<
+  NavigationOverlayShape,
+  'order' | 'hiddenPaths' | 'pinnedPaths' | 'titles' | 'sections'
+>;
+
 export interface NavigationOverlayShape<App = InstalledAppRecordShape> {
   version: 1;
   installedApps: App[];
@@ -113,8 +125,6 @@ export interface OverlayValidationContext {
   shellOrigin?: string | null;
   /** Origins of static navigation items and the marketplace. No app may share them. */
   staticOrigins?: ReadonlySet<string>;
-  /** First path segments the shell reserves beyond `RESERVED_PATH_SEGMENTS`. */
-  reservedPaths?: Iterable<string>;
   /** Development builds only: accept `http://localhost`. Production builds never do. */
   allowLocalhost?: boolean;
 }
@@ -122,7 +132,6 @@ export interface OverlayValidationContext {
 export type OverlayRejection =
   | 'invalid_request'
   | 'origin_in_use'
-  | 'path_reserved'
   | 'auth_not_allowed'
   | 'localhost_not_allowed'
   | 'too_many_apps'
@@ -230,6 +239,15 @@ export function normalizeInstalledAppPath(value: unknown): string | null {
   return path;
 }
 
+/**
+ * The route of an installed app: `app/<path>`. A path saved before installed apps moved under
+ * `app/` (such as `docs`) is moved there.
+ */
+export function installedAppPath(path: string): string {
+  const prefix = `${INSTALLED_APP_SEGMENT}/`;
+  return path.toLowerCase().startsWith(prefix) ? path : `${prefix}${path}`;
+}
+
 /** Turn an arbitrary string (an app id, a suggested path) into a candidate path. */
 export function slugifyPath(value: string): string {
   return value
@@ -300,8 +318,9 @@ function timestamp(value: unknown, fallback: string): string | null {
  * Validate one installed app record. This is the single check behind a runtime install,
  * a layout loaded from localStorage, and a layout loaded from identity.
  *
- * It rejects `auth`, any non-third-party record, the shell origin, a static origin, a reserved
- * or traversing path, and loopback or private hosts (unless `allowLocalhost`, development only).
+ * It rejects `auth`, any non-third-party record, the shell origin, a static origin, a traversing
+ * path, and loopback or private hosts (unless `allowLocalhost`, development only). The path is
+ * always under `app/`, so it never takes a route of the shell.
  */
 export function validateInstalledApp(
   value: unknown,
@@ -332,9 +351,11 @@ export function validateInstalledApp(
   }
   if (context.staticOrigins?.has(target.origin)) return { ok: false, error: 'origin_in_use' };
 
-  const path = normalizeInstalledAppPath(value.path);
-  if (!path) return { ok: false, error: 'invalid_request' };
-  if (isReservedAppPath(path, context.reservedPaths)) return { ok: false, error: 'path_reserved' };
+  const stored = normalizeInstalledAppPath(value.path);
+  const path = stored && installedAppPath(stored);
+  if (!path || path.length > OVERLAY_LIMITS.maxPathLength) {
+    return { ok: false, error: 'invalid_request' };
+  }
 
   if (!Array.isArray(value.capabilities) || value.capabilities.length > APP_CAPABILITIES.length) {
     return { ok: false, error: 'invalid_request' };
@@ -458,6 +479,51 @@ function readDeleted(value: unknown, strict: boolean): string[] | null {
   return strict && valid.length !== ids.length ? null : valid;
 }
 
+/**
+ * Re-key an overlay after apps changed path: `order`, `hiddenPaths`, `pinnedPaths`, custom titles
+ * and section members follow `moved` (old path to new path). A path that is already listed under
+ * its new name keeps that entry. Returns the same object when nothing moves.
+ */
+export function renameOverlayPaths<T extends PathKeyedOverlay>(
+  overlay: T,
+  moved: ReadonlyMap<string, string>,
+): T {
+  const lists = [
+    overlay.order,
+    overlay.hiddenPaths,
+    overlay.pinnedPaths ?? [],
+    Object.keys(overlay.titles ?? {}),
+    ...(overlay.sections ?? []).map((section) => section.paths),
+  ];
+  if (moved.size === 0 || !lists.some((paths) => paths.some((path) => moved.has(path)))) {
+    return overlay;
+  }
+  const rename = (paths: readonly string[]) => [
+    ...new Set(paths.map((path) => moved.get(path) ?? path)),
+  ];
+  const { titles, sections, pinnedPaths } = overlay;
+  return {
+    ...overlay,
+    order: rename(overlay.order),
+    hiddenPaths: rename(overlay.hiddenPaths),
+    ...(pinnedPaths ? { pinnedPaths: rename(pinnedPaths) } : {}),
+    ...(titles
+      ? {
+          // Titles under an old path go first, so a title already kept under the new path wins.
+          titles: Object.fromEntries([
+            ...Object.entries(titles)
+              .filter(([path]) => moved.has(path))
+              .map(([path, title]) => [moved.get(path), title]),
+            ...Object.entries(titles).filter(([path]) => !moved.has(path)),
+          ]),
+        }
+      : {}),
+    ...(sections
+      ? { sections: sections.map((section) => ({ ...section, paths: rename(section.paths) })) }
+      : {}),
+  };
+}
+
 export type OverlayValidation =
   | { ok: true; overlay: NavigationOverlayShape; dropped: number }
   | { ok: false; error: OverlayRejection };
@@ -513,6 +579,8 @@ export function validateNavigationOverlay(
   const installedApps: InstalledAppRecordShape[] = [];
   const ids = new Set<string>();
   const paths = new Set<string>();
+  // Paths saved before installed apps moved under `app/`, and where they live now.
+  const moved = new Map<string, string>();
   let dropped = 0;
   for (const entry of apps) {
     const result = validateInstalledApp(entry, context, options);
@@ -525,23 +593,27 @@ export function validateNavigationOverlay(
     ids.add(result.app.id);
     paths.add(result.app.path);
     installedApps.push(result.app);
+    const before = normalizeInstalledAppPath((entry as { path?: unknown }).path);
+    if (before && before !== result.app.path) moved.set(before, result.app.path);
   }
-
   const updatedAt = timestamp(payload.updatedAt, context.now) ?? context.now;
   return {
     ok: true,
     dropped,
-    overlay: {
-      version: NAVIGATION_OVERLAY_VERSION,
-      installedApps,
-      order: order ?? [],
-      hiddenPaths: hiddenPaths ?? [],
-      // A bad list reads as no pins at all, so nothing shows that the person did not pin.
-      ...(pinnedPaths === undefined ? {} : { pinnedPaths: pinnedPaths ?? [] }),
-      ...(titles && Object.keys(titles).length ? { titles } : {}),
-      ...(sections?.length ? { sections } : {}),
-      ...(deletedSectionIds?.length ? { deletedSectionIds } : {}),
-      updatedAt,
-    },
+    overlay: renameOverlayPaths(
+      {
+        version: NAVIGATION_OVERLAY_VERSION,
+        installedApps,
+        order: order ?? [],
+        hiddenPaths: hiddenPaths ?? [],
+        // A bad list reads as no pins at all, so nothing shows that the person did not pin.
+        ...(pinnedPaths === undefined ? {} : { pinnedPaths: pinnedPaths ?? [] }),
+        ...(titles && Object.keys(titles).length ? { titles } : {}),
+        ...(sections?.length ? { sections } : {}),
+        ...(deletedSectionIds?.length ? { deletedSectionIds } : {}),
+        updatedAt,
+      },
+      moved,
+    ),
   };
 }

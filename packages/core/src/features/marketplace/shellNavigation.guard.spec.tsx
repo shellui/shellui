@@ -13,7 +13,6 @@ import { SettingsContext } from '../settings/SettingsContext';
 import { createRoutes } from '../../routes/routes';
 import { filterNavigationForAuthState, flattenNavigationItems } from '../layouts/utils';
 import { mergeNavigationOverlay } from './mergeNavigation';
-import { reservedShellPaths } from './validationContext';
 import { emptyNavigationOverlay, type InstalledAppRecord } from './overlay';
 import { clearInstalledAppRecords, replaceInstalledAppRecords } from './installedAppRegistry';
 import en from '../../i18n/translations/en/common.json';
@@ -36,7 +35,7 @@ const installed: InstalledAppRecord = {
   name: 'Notes',
   origin: 'https://notes.example',
   url: 'https://notes.example/',
-  path: 'notes',
+  path: 'app/notes',
   thirdParty: true,
   capabilities: ['theme'],
   installedAt: '2026-01-01T00:00:00.000Z',
@@ -112,7 +111,7 @@ const settings = {
 const overlay = {
   ...emptyNavigationOverlay(),
   installedApps: [installed],
-  order: ['notes', 'docs'],
+  order: ['app/notes', 'docs'],
   hiddenPaths: ['account'],
 };
 
@@ -199,7 +198,7 @@ describe.each([
   ['signed in', signedIn],
   ['signed out', signedOut],
 ])('shell navigation with an overlay and an installed app, %s', (_state, auth) => {
-  const merged = mergeNavigationOverlay(base.navigation, overlay, null, reservedShellPaths(base));
+  const merged = mergeNavigationOverlay(base.navigation, overlay, null);
   const config = { ...base, navigation: merged } as ShellUIConfig;
   const visible = flattenNavigationItems(
     filterNavigationForAuthState(merged, auth.isAuthenticated),
@@ -207,11 +206,11 @@ describe.each([
 
   it('lists the installed app and the built-ins', () => {
     const paths = visible.map((item) => item.path);
-    expect(paths).toEqual(expect.arrayContaining(['notes', 'settings']));
+    expect(paths).toEqual(expect.arrayContaining(['app/notes', 'settings']));
     expect(paths).not.toContain('account');
   });
 
-  it.each(['/', '/docs', '/notes', '/__settings', '/login', '/__settings/appearance'])(
+  it.each(['/', '/docs', '/app/notes', '/__settings', '/login', '/__settings/appearance'])(
     'renders %s without throwing',
     async (path) => {
       await mount(path, config, auth);

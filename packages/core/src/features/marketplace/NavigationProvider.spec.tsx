@@ -95,6 +95,7 @@ const toasts: string[] = [];
 const renderWrites: string[] = [];
 let api: NavigationContextValue;
 let hiddenPaths: string[] = [];
+let shownNavigation: ShellUIConfig['navigation'] = [];
 let root: Root;
 let container: HTMLElement;
 
@@ -146,6 +147,8 @@ function resetServer() {
 const service = {
   library: { enabled: true, admin: false, companyApps: [] as unknown[] },
   installStatus: 200,
+  /** While set, the library answers only after it. */
+  libraryGate: null as null | Promise<void>,
   calls: [] as string[],
 };
 
@@ -153,6 +156,7 @@ function resetService() {
   Object.assign(service, {
     library: { enabled: true, admin: false, companyApps: [] },
     installStatus: 200,
+    libraryGate: null,
     calls: [],
   });
 }
@@ -172,6 +176,7 @@ function marketplaceService(url: string, init?: RequestInit): Response {
 function installFakeServer() {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (String(url).startsWith('https://api.marketplace.example')) {
+      if (String(url).endsWith('/api/library') && service.libraryGate) await service.libraryGate;
       return marketplaceService(String(url), init);
     }
     const method = init?.method ?? 'GET';
@@ -235,6 +240,7 @@ function Probe() {
   const navigation = useNavigation();
   const shellConfig = useContext(ConfigContext);
   api = navigation;
+  shownNavigation = shellConfig?.config.navigation;
   hiddenPaths = (shellConfig?.config.navigation ?? [])
     .filter((item) => 'hidden' in item && item.hidden === true)
     .map((item) => ('path' in item ? item.path : ''));
@@ -990,11 +996,11 @@ function otherDeviceAddsExtra() {
       ...layout.installedApps[0],
       id: 'extra',
       name: 'App extra',
-      path: 'extra',
+      path: 'app/extra',
       url: 'https://extra.example/',
       origin: 'https://extra.example',
     });
-    layout.order = ['extra'];
+    layout.order = ['app/extra'];
   });
 }
 
@@ -1012,7 +1018,7 @@ describe('NavigationProvider versions it never showed', () => {
 
     expect(hide.ok).toBe(false);
     expect(serverApps()).toEqual(['extra']);
-    expect(serverOrder()).toEqual(['extra']);
+    expect(serverOrder()).toEqual(['app/extra']);
   });
 
   it('a first read made stale by a change in flight adopts no version', async () => {
@@ -1592,7 +1598,8 @@ describe('NavigationProvider device copy after a stored write', () => {
     await mountSignedInWithApp();
     otherDeviceSets(OTHER);
     let release!: () => void;
-    server.getGates = [new Promise<void>((resolve) => (release = resolve))];
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.getGates = [held, held, held, held];
     let revoke!: Promise<Result>;
     await act(async () => {
       revoke = api.setAppCapabilities('notes', ['ui']);
@@ -1720,12 +1727,12 @@ describe('NavigationProvider library: pins and company apps', () => {
 
     expect(await run(() => api.setAppPinned('notes', false))).toEqual({ ok: true });
     expect(server.overlay).toMatchObject({ pinnedPaths: [] });
-    expect(hiddenPaths).toContain('notes');
+    expect(hiddenPaths).toContain('app/notes');
     expect(api.libraryApps[0].pinned).toBe(false);
 
     await run(() => api.setAppPinned('notes', true));
-    expect(server.overlay).toMatchObject({ pinnedPaths: ['notes'] });
-    expect(hiddenPaths).not.toContain('notes');
+    expect(server.overlay).toMatchObject({ pinnedPaths: ['app/notes'] });
+    expect(hiddenPaths).not.toContain('app/notes');
   });
 
   it('shows every app from a layout saved before pins', async () => {
@@ -1736,12 +1743,71 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(api.libraryApps[0].pinned).toBe(true);
   });
 
-  it('refuses an install when the company turned member installs off', async () => {
+  it('refuses an install when the company turned member installs off, and logs why', async () => {
     service.library = { enabled: false, admin: false, companyApps: [] };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await mountSignedIn();
     await requestInstall('notes', ['ui']);
     expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'marketplace_disabled' });
     expect(dialog.props?.summary ?? null).toBeNull();
+    expect(logged).toHaveBeenCalledWith(
+      '[Shellui] Install of "notes" failed at company: marketplace_disabled',
+      '',
+    );
+    logged.mockRestore();
+  });
+
+  it('answers install_failed, logs the step, and takes the next install after an unexpected error', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await mountSignedIn();
+    const failure = new Error('disk full');
+    standIn.save = async () => {
+      throw failure;
+    };
+    await requestInstall('notes', ['ui']);
+    await confirmInstall();
+    expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'install_failed' });
+    expect(logged).toHaveBeenCalledWith(
+      '[Shellui] Install of "notes" failed at save: install_failed',
+      failure,
+    );
+
+    // The install lock is released, so a second request is not refused as in progress.
+    standIn.save = null;
+    await requestInstall('notes', ['ui']);
+    await confirmInstall();
+    expect(installResults()[1].payload).toMatchObject({ ok: true });
+    logged.mockRestore();
+  });
+
+  it('logs the validate step with the origin and path only, and a short id', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await mountSignedIn();
+    const id = 'x'.repeat(100);
+    await act(async () => {
+      handlers.get(MARKETPLACE_INSTALL)?.(
+        {
+          type: MARKETPLACE_INSTALL,
+          payload: {
+            id: 'req-bad',
+            request: {
+              id,
+              name: 'Bad',
+              url: 'http://evil.example/p?token=secret#frag',
+              path: 'bad',
+            },
+          },
+        } as unknown as ShellUIMessage,
+        { origin: MARKETPLACE } as MessageEvent,
+      );
+    });
+    expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'invalid_request' });
+    expect(logged).toHaveBeenCalledWith(
+      `[Shellui] Install of "${'x'.repeat(64)}" failed at validate: invalid_request`,
+      { origin: 'http://evil.example', path: 'bad' },
+    );
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('secret');
+    logged.mockRestore();
   });
 
   it('saves nothing when the service refuses the install', async () => {
@@ -1766,9 +1832,99 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(await run(() => api.uninstallApp('crm'))).toEqual({ ok: false, error: 'company_app' });
 
     await run(() => api.setAppPinned('crm', false));
-    expect(server.overlay).toMatchObject({ hiddenPaths: ['crm'] });
-    expect(hiddenPaths).toContain('crm');
+    expect(server.overlay).toMatchObject({ hiddenPaths: ['app/crm'] });
+    expect(hiddenPaths).toContain('app/crm');
     expect(api.libraryApps[0].pinned).toBe(false);
+  });
+
+  describe('company apps saved before the app/ route', () => {
+    // The layout a person saved when the company app still lived at `crm`.
+    const legacyLayout = () => ({
+      version: 1,
+      installedApps: [],
+      order: ['crm'],
+      hiddenPaths: ['crm'],
+      titles: { crm: 'Sales' },
+      sections: [{ id: 'custom:work', title: 'Work', paths: ['crm'] }],
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const crmEntry = () =>
+      (shownNavigation ?? [])
+        .flatMap((entry) => ('items' in entry ? entry.items : [entry]))
+        .find((item) => item.path === 'app/crm');
+    const section = () =>
+      (shownNavigation ?? []).find(
+        (entry) => 'items' in entry && entry.items.some((item) => item.path === 'app/crm'),
+      );
+
+    async function expectMigrated() {
+      expect(api.libraryApps).toMatchObject([{ id: 'crm', source: 'company', pinned: false }]);
+      expect(api.navigationTitles).toEqual({ 'app/crm': 'Sales' });
+      expect(crmEntry()).toMatchObject({ label: { en: 'Sales (third-party)' }, hidden: true });
+      expect(section()).toMatchObject({ title: 'Work' });
+      expect((shownNavigation ?? []).some((entry) => 'path' in entry && entry.path === 'crm')).toBe(
+        false,
+      );
+      // The next save keeps the new keys only, so unhiding the app really shows it.
+      expect(await run(() => api.setAppPinned('crm', true))).toEqual({ ok: true });
+      expect(server.overlay).toMatchObject({
+        order: ['app/crm'],
+        hiddenPaths: [],
+        titles: { 'app/crm': 'Sales' },
+        sections: [{ id: 'custom:work', paths: ['app/crm'] }],
+      });
+      expect(crmEntry()).toMatchObject({ label: { en: 'Sales (third-party)' } });
+      expect(crmEntry()).not.toHaveProperty('hidden');
+    }
+
+    it('keeps the hidden state, title and section when the layout arrives after the library', async () => {
+      service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+      server.overlay = legacyLayout();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.getGates = [held, held, held, held];
+      page.config = makeConfig('api');
+      page.session = { accessToken: 'token', userId: 'u1' };
+      installFakeServer();
+      mount();
+      await flush();
+      expect(api.libraryApps).toMatchObject([{ id: 'crm', pinned: true }]);
+      release();
+      await flush();
+      await flush();
+      await expectMigrated();
+    });
+
+    it('keeps them when the library arrives after the layout', async () => {
+      service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+      server.overlay = legacyLayout();
+      let release!: () => void;
+      service.libraryGate = new Promise<void>((resolve) => (release = resolve));
+      page.config = makeConfig('api');
+      page.session = { accessToken: 'token', userId: 'u1' };
+      installFakeServer();
+      mount();
+      await flush();
+      await flush();
+      expect(api.navigationTitles).toEqual({ crm: 'Sales' });
+      release();
+      await flush();
+      await flush();
+      await expectMigrated();
+    });
+
+    it('leaves a path that a static item holds with that item', async () => {
+      service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+      server.overlay = { ...legacyLayout(), hiddenPaths: ['about'], titles: { about: 'Us' } };
+      page.config = makeConfig('api');
+      page.session = { accessToken: 'token', userId: 'u1' };
+      installFakeServer();
+      mount();
+      await flush();
+      await flush();
+      expect(api.navigationTitles).toMatchObject({ about: 'Us' });
+      expect(hiddenPaths).toContain('about');
+    });
   });
 
   it('lists source and pin state to the marketplace frame', async () => {
