@@ -62,7 +62,7 @@ import {
 } from './utils';
 import { unregisterServiceWorker } from '../../service-worker/register';
 import { refreshFrameAccessTokenIfNeeded } from '../auth/utils/frameSessionRefresher';
-import { isShellOwnedFrameMessage, isShellSettingsUpdateSource } from '../security/trustedFrames';
+import { getSettingsUpdateSource, isShellOwnedFrameMessage } from '../security/trustedFrames';
 
 const logger = getLogger('shellcore');
 
@@ -76,6 +76,16 @@ const stripSensitiveUserFields = (settings: Settings): Settings => {
     accessToken: null,
   };
 };
+
+/** Keep current settings and apply only theme, language and layout from a flagged app. */
+function mergeAppSettingsUpdate(current: Settings, incoming: Settings): Settings {
+  return {
+    ...current,
+    ...(incoming.appearance !== undefined ? { appearance: incoming.appearance } : {}),
+    ...(incoming.language !== undefined ? { language: incoming.language } : {}),
+    ...(incoming.layout !== undefined ? { layout: incoming.layout } : {}),
+  };
+}
 
 const defaultAppearance: Appearance = {
   name: defaultTheme.name,
@@ -523,7 +533,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
     const settingsMessageFromShell = (
       message: ShellUIMessage,
-      accepts: typeof isShellOwnedFrameMessage = isShellOwnedFrameMessage,
+      accepts: (
+        from: string[],
+        frames: typeof shellui.frameRegistry,
+        origin: string,
+      ) => boolean = isShellOwnedFrameMessage,
     ): boolean => {
       const from = (message.from ?? []).filter(Boolean);
       if (accepts(from, shellui.frameRegistry, window.location.origin)) {
@@ -541,15 +555,29 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const cleanup = shellui.addMessageListener(
       'SHELLUI_SETTINGS_UPDATED',
       (message: ShellUIMessage) => {
-        // Only the shell's own Settings (and cookie preferences) pages may change settings.
-        if (!settingsMessageFromShell(message, isShellSettingsUpdateSource)) return;
+        // Only the shell's Settings (and cookie preferences) pages and apps with
+        // `canUpdateSettings` may change settings. Flagged apps may change only
+        // appearance, language and layout; Settings pages may replace the rest.
+        const updateSource = getSettingsUpdateSource(
+          (message.from ?? []).filter(Boolean),
+          shellui.frameRegistry,
+          window.location.origin,
+          config,
+        );
+        if (updateSource === null) {
+          settingsMessageFromShell(message, () => false);
+          return;
+        }
         const payload = message.payload as { settings: Settings };
         const newSettings = payload.settings;
         if (newSettings) {
           const shouldStripSensitiveFields = window.parent === window;
-          const nextSettings = shouldStripSensitiveFields
-            ? stripSensitiveUserFields(newSettings)
-            : newSettings;
+          const nextSettings =
+            updateSource === 'app'
+              ? mergeAppSettingsUpdate(settingsRef.current ?? defaultSettings, newSettings)
+              : shouldStripSensitiveFields
+                ? stripSensitiveUserFields(newSettings)
+                : newSettings;
           // Update localStorage with new settings value
           settingsRef.current = nextSettings;
           setSettings(nextSettings);

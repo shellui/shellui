@@ -142,7 +142,7 @@ export function installedAppNavigationItem(
 
 /**
  * Merge build-time navigation with a runtime overlay.
- * Locked items stay visible. Installed apps never receive `safeForAuthToken` or `childFrames`.
+ * Locked items stay visible. Installed apps never receive `safeForAuthToken`, `canUpdateSettings` or `childFrames`.
  * The marketplace route is appended when that path is unused.
  * An installed app on a reserved core path is skipped, so `/admin`, `/__settings` and the
  * other core routes always stay with the shell, whatever a stored layout says.
