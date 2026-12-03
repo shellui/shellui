@@ -18,6 +18,18 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🚨 Changed
+
+- Installed apps now live under `app/`: Docs opens at `#/app/docs`. The shell keeps the `app` segment for them, so an install never clashes with a shell or config route, and **Files** or **Admin** from the directory install like any other app. A layout saved earlier moves its apps, pins, titles, order and sections to `app/<path>` when it loads. A config navigation item can no longer use `app` as its first path segment, and `shellui add` refuses it.
+- Settings > Navigation: an installed app shows its source, a **Permissions** group with one line per permission and smaller switches, and **Uninstall** set apart. Uninstall asks first.
+- Sidebar: more room between a pinned app's name and its Unpin button.
+
+### 🐛 Bug Fixes
+
+- Every refused install logs `[Shellui] Install of "<id>" failed at <step>: <reason>` in the console. An install that throws now answers `install_failed` instead of leaving the Marketplace page waiting.
+
 ## [0.9.4] - 2026-12-03
 
 ### 🚨 Changed

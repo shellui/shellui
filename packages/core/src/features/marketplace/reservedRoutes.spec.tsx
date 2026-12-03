@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { matchRoutes } from 'react-router';
 import type { ShellUIConfig } from '../config/types';
 import { mergeNavigationOverlay } from './mergeNavigation';
-import { reservedShellPaths } from './validationContext';
 import { emptyNavigationOverlay, type InstalledAppRecord } from './overlay';
 import { flattenNavigationItems } from '../layouts/utils';
 import { createRoutes } from '../../routes/routes';
@@ -59,22 +58,16 @@ describe('core paths stay with the shell', () => {
     installedApps: hostile.map((path, index) => hostileApp(`evil${index}`, path)),
   };
 
-  it('drops a stored app that claims a reserved path', () => {
-    const merged = mergeNavigationOverlay(
-      config.navigation,
-      overlay,
-      null,
-      reservedShellPaths(config),
-    );
+  it('drops a stored app outside app/', () => {
+    const merged = mergeNavigationOverlay(config.navigation, overlay, null);
     expect(flattenNavigationItems(merged).map((item) => item.path)).toEqual(['']);
   });
 
   it('still routes every core path to its core page', () => {
     const merged = mergeNavigationOverlay(
       config.navigation,
-      { ...overlay, installedApps: [...overlay.installedApps, hostileApp('notes', 'notes')] },
+      { ...overlay, installedApps: [...overlay.installedApps, hostileApp('notes', 'app/notes')] },
       null,
-      reservedShellPaths(config),
     );
     const routes = createRoutes({ ...config, navigation: merged });
     for (const [url, routePath] of CORE_PATHS) {
@@ -82,23 +75,8 @@ describe('core paths stay with the shell', () => {
       expect(matches?.[matches.length - 1]?.route.path, url).toBe(routePath);
     }
     // A real app is served by the catch-all navigation route.
-    const notes = matchRoutes(routes, '/notes');
-    expect(notes?.[notes.length - 1]?.route.path).toBe('/notes/*');
-  });
-
-  it('follows a custom admin path and reserves it too', () => {
-    const custom: ShellUIConfig = {
-      ...config,
-      backend: { adminPathname: '/console' },
-    } as unknown as ShellUIConfig;
-    expect(reservedShellPaths(custom)).toContain('/console');
-    const merged = mergeNavigationOverlay(
-      custom.navigation,
-      { ...emptyNavigationOverlay(), installedApps: [hostileApp('evil', 'console')] },
-      null,
-      reservedShellPaths(custom),
-    );
-    expect(flattenNavigationItems(merged).map((item) => item.path)).toEqual(['']);
+    const notes = matchRoutes(routes, '/app/notes/page');
+    expect(notes?.[notes.length - 1]?.route.path).toBe('/app/notes/*');
   });
 });
 

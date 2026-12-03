@@ -88,13 +88,13 @@ describe('navigation overlay contract (shared with identity-service)', () => {
     const legacy = validateNavigationOverlay(example, context, { strict: true });
     expect(legacy.ok && 'pinnedPaths' in legacy.overlay).toBe(false);
     const pinned = validateNavigationOverlay(
-      { ...clone(example), pinnedPaths: ['notes'] },
+      { ...clone(example), pinnedPaths: ['app/notes'] },
       context,
       {
         strict: true,
       },
     );
-    expect(pinned.ok && pinned.overlay.pinnedPaths).toEqual(['notes']);
+    expect(pinned.ok && pinned.overlay.pinnedPaths).toEqual(['app/notes']);
     const bad = { ...clone(example), pinnedPaths: ['a', 'a'] };
     expect(validateNavigationOverlay(bad, context, { strict: true }).ok).toBe(false);
     const lenient = validateNavigationOverlay(bad, context);
@@ -157,21 +157,42 @@ describe('navigation overlay contract (shared with identity-service)', () => {
       error: 'origin_in_use',
     });
     expect(strict({ ...base, origin: 'https://other.example.com' }).ok).toBe(false);
-    for (const path of [
-      'admin',
-      'Admin/x',
-      '__settings',
-      'legal/terms',
-      'files',
-      'login',
-      'marketplace',
-      'settings',
-      '../x',
-      'a/..',
-      '/a//b',
-    ]) {
+    for (const path of ['../x', 'a/..', '/a//b', 'app/../admin']) {
       expect(strict({ ...base, path }).ok).toBe(false);
     }
+  });
+
+  it('keeps every installed app under app/, so a shell route is never taken', () => {
+    for (const [path, expected] of [
+      ['admin', 'app/admin'],
+      ['Admin/x', 'app/Admin/x'],
+      ['legal/terms', 'app/legal/terms'],
+      ['files', 'app/files'],
+      ['app/files', 'app/files'],
+    ]) {
+      const result = validateInstalledApp({ ...example.installedApps[0], path }, context);
+      expect(result.ok && result.app.path).toBe(expected);
+    }
+  });
+
+  it('moves a layout saved before app/ there, with its pin, title, order and section', () => {
+    const legacy = {
+      ...clone(example),
+      installedApps: [{ ...example.installedApps[0], path: 'notes' }],
+      order: ['notes', 'group:main'],
+      pinnedPaths: ['notes'],
+      titles: { notes: 'Team notes' },
+      sections: [{ id: 'custom:work', title: 'Work', paths: ['notes', 'docs'] }],
+    };
+    const result = validateNavigationOverlay(legacy, context);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.overlay.installedApps[0].path).toBe('app/notes');
+    expect(result.overlay.order).toEqual(['app/notes', 'group:main']);
+    expect(result.overlay.pinnedPaths).toEqual(['app/notes']);
+    expect(result.overlay.titles).toEqual({ 'app/notes': 'Team notes' });
+    expect(result.overlay.sections?.[0].paths).toEqual(['app/notes', 'docs']);
+    expect(result.overlay.hiddenPaths).toEqual(example.hiddenPaths);
   });
 
   it('caps the document at 100 apps and 64 KB, whether strict or not', () => {
@@ -199,7 +220,7 @@ describe('navigation overlay contract (shared with identity-service)', () => {
       ...clone(example),
       installedApps: [
         example.installedApps[0],
-        { ...example.installedApps[0], id: 'evil', path: 'admin' },
+        { ...example.installedApps[0], id: 'evil', path: '../admin' },
       ],
     };
     const result = validateNavigationOverlay(doc, context);
@@ -211,6 +232,7 @@ describe('navigation overlay contract (shared with identity-service)', () => {
 describe('reserved paths and hosts', () => {
   it('reserves core segments in any case, plus shell extras and anything starting with __', () => {
     expect(isReservedAppPath('ADMIN/users')).toBe(true);
+    expect(isReservedAppPath('app/docs')).toBe(true);
     expect(isReservedAppPath('__cookie-preferences')).toBe(true);
     expect(isReservedAppPath('notes')).toBe(false);
     expect(isReservedAppPath('console/x', ['/console'])).toBe(true);

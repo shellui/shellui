@@ -990,11 +990,11 @@ function otherDeviceAddsExtra() {
       ...layout.installedApps[0],
       id: 'extra',
       name: 'App extra',
-      path: 'extra',
+      path: 'app/extra',
       url: 'https://extra.example/',
       origin: 'https://extra.example',
     });
-    layout.order = ['extra'];
+    layout.order = ['app/extra'];
   });
 }
 
@@ -1012,7 +1012,7 @@ describe('NavigationProvider versions it never showed', () => {
 
     expect(hide.ok).toBe(false);
     expect(serverApps()).toEqual(['extra']);
-    expect(serverOrder()).toEqual(['extra']);
+    expect(serverOrder()).toEqual(['app/extra']);
   });
 
   it('a first read made stale by a change in flight adopts no version', async () => {
@@ -1720,12 +1720,12 @@ describe('NavigationProvider library: pins and company apps', () => {
 
     expect(await run(() => api.setAppPinned('notes', false))).toEqual({ ok: true });
     expect(server.overlay).toMatchObject({ pinnedPaths: [] });
-    expect(hiddenPaths).toContain('notes');
+    expect(hiddenPaths).toContain('app/notes');
     expect(api.libraryApps[0].pinned).toBe(false);
 
     await run(() => api.setAppPinned('notes', true));
-    expect(server.overlay).toMatchObject({ pinnedPaths: ['notes'] });
-    expect(hiddenPaths).not.toContain('notes');
+    expect(server.overlay).toMatchObject({ pinnedPaths: ['app/notes'] });
+    expect(hiddenPaths).not.toContain('app/notes');
   });
 
   it('shows every app from a layout saved before pins', async () => {
@@ -1736,12 +1736,18 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(api.libraryApps[0].pinned).toBe(true);
   });
 
-  it('refuses an install when the company turned member installs off', async () => {
+  it('refuses an install when the company turned member installs off, and logs why', async () => {
     service.library = { enabled: false, admin: false, companyApps: [] };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await mountSignedIn();
     await requestInstall('notes', ['ui']);
     expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'marketplace_disabled' });
     expect(dialog.props?.summary ?? null).toBeNull();
+    expect(logged).toHaveBeenCalledWith(
+      '[Shellui] Install of "notes" failed at company: marketplace_disabled',
+      '',
+    );
+    logged.mockRestore();
   });
 
   it('saves nothing when the service refuses the install', async () => {
@@ -1766,8 +1772,8 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(await run(() => api.uninstallApp('crm'))).toEqual({ ok: false, error: 'company_app' });
 
     await run(() => api.setAppPinned('crm', false));
-    expect(server.overlay).toMatchObject({ hiddenPaths: ['crm'] });
-    expect(hiddenPaths).toContain('crm');
+    expect(server.overlay).toMatchObject({ hiddenPaths: ['app/crm'] });
+    expect(hiddenPaths).toContain('app/crm');
     expect(api.libraryApps[0].pinned).toBe(false);
   });
 

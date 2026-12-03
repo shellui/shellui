@@ -511,7 +511,7 @@ describe('layout API URL', () => {
 });
 
 describe('stored layouts use the shared validator', () => {
-  it('drops a saved app on a reserved path or the shell origin when it loads', async () => {
+  it('moves saved apps under app/ and drops the shell origin when it loads', async () => {
     const storage = memory();
     const base = sample().installedApps[0];
     storage.setItem(
@@ -541,7 +541,11 @@ describe('stored layouts use the shared validator', () => {
       validation: () => ({ now: '2026-01-01T00:00:00.000Z', shellOrigin: 'https://shell.example' }),
     });
     const loaded = (await adapter.load()).overlay;
-    expect(loaded?.installedApps.map((app) => app.id)).toEqual(['notes']);
+    expect(loaded?.installedApps.map((app) => [app.id, app.path])).toEqual([
+      ['notes', 'app/notes'],
+      ['admin-app', 'app/admin'],
+      ['files-app', 'app/files/x'],
+    ]);
   });
 
   it('ignores a stored layout over the size limit', async () => {

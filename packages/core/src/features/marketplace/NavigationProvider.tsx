@@ -61,7 +61,7 @@ import {
   type NavigationOverlay,
 } from './overlay';
 import { commitInstalledApps } from './securitySync';
-import { createOverlayValidationContext, reservedShellPaths } from './validationContext';
+import { createOverlayValidationContext } from './validationContext';
 import {
   NavigationOverlayConflictError,
   NavigationOverlayDeviceOnlyError,
@@ -221,7 +221,6 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     return companyRecords(library.apps, {
       allowThirdParty: marketplace.allowThirdParty,
       validation: createOverlayValidationContext({
-        config: base,
         staticItems: [...staticItems, marketplaceItem],
       }),
       takenPaths: new Set([...staticItems.map((item) => item.path), marketplaceItem.path]),
@@ -248,7 +247,6 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         base.navigation,
         customizationOn ? value : null,
         createMarketplaceNavigationItem(marketplace.url),
-        reservedShellPaths(base),
         customizationOn ? companyApps : [],
       );
     },
@@ -311,7 +309,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       apiUrl: marketplace.navigationCustomization.apiUrl ?? null,
       allowLocalhost: isShellDevelopment(),
       scope: () => ({ userId: userIdRef.current, companyId }),
-      validation: () => createOverlayValidationContext({ config: base, staticItems }),
+      validation: () => createOverlayValidationContext({ staticItems }),
     });
     // Every stored change reaches the other shell documents, so the sidebar updates live.
     const announce = () => announceOverlaySaved(scopeRef.current, sourceId);
@@ -785,25 +783,34 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
   const installFromMarketplace = useCallback(
     async (request: MarketplaceInstallRequest) => {
-      if (!marketplace) return { ok: false as const, error: 'marketplace_disabled' };
-      if (!customizationOn)
-        return { ok: false as const, error: 'navigation_customization_disabled' };
+      const appId = typeof request.id === 'string' ? request.id.trim() : '';
+      /** Refuse with a key the page maps to its message, and log why for whoever debugs it. */
+      const fail = (step: string, error: string, detail?: unknown) => {
+        if (error !== 'confirmation_declined') {
+          // eslint-disable-next-line no-console -- the marketplace page only gets the key
+          console.error(
+            `[Shellui] Install of "${appId}" failed at ${step}: ${error}`,
+            detail ?? '',
+          );
+        }
+        return { ok: false as const, error };
+      };
+      if (!marketplace) return fail('config', 'marketplace_disabled');
+      if (!customizationOn) return fail('config', 'navigation_customization_disabled');
       // One install at a time. A second request while the dialog is open is refused, so a page
       // cannot queue installs behind a confirmation the person already answered.
-      if (installLockRef.current) return { ok: false as const, error: 'install_in_progress' };
-      if (!readyRef.current) return { ok: false as const, error: 'layout_loading' };
+      if (installLockRef.current) return fail('queue', 'install_in_progress');
+      if (!readyRef.current) return fail('layout', 'layout_loading');
       // The company turned member installs off. The service refuses them as well.
-      if (!libraryEnabledRef.current) return { ok: false as const, error: 'marketplace_disabled' };
+      if (!libraryEnabledRef.current) return fail('company', 'marketplace_disabled');
       installLockRef.current = true;
       try {
         const current = currentOverlay();
         const staticItems = flattenNavigationItems(base.navigation ?? []);
         const marketplaceItem = createMarketplaceNavigationItem(marketplace.url);
-        const requestedId = typeof request.id === 'string' ? request.id.trim() : '';
         const prepared = prepareInstall(request, {
           allowThirdParty: marketplace.allowThirdParty,
           validation: createOverlayValidationContext({
-            config: base,
             staticItems: [...staticItems, marketplaceItem],
           }),
           takenPaths: new Set([
@@ -812,15 +819,17 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
             ...companyAppsRef.current.map((app) => app.path),
             marketplaceItem.path,
           ]),
-          existing: current.installedApps.find((app) => app.id === requestedId) ?? null,
+          existing: current.installedApps.find((app) => app.id === appId) ?? null,
         });
-        if (!prepared.ok) return prepared;
+        if (!prepared.ok) {
+          return fail('validate', prepared.error, { url: request.url, path: request.path });
+        }
         const at = scopeRef.current;
         const accepted = await askConfirm(prepared.summary);
         // The dialog is closed when the account or company changes; it never installs for
         // the next one.
-        if (scopeRef.current !== at) return { ok: false as const, error: 'scope_changed' };
-        if (!accepted) return { ok: false as const, error: 'confirmation_declined' };
+        if (scopeRef.current !== at) return fail('confirm', 'scope_changed');
+        if (!accepted) return fail('confirm', 'confirmation_declined');
         // Signed in: the service checks the company switch before the shell saves.
         const token = tokenRef.current;
         if (token) {
@@ -830,8 +839,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
             prepared.record.id,
             'install',
           );
-          if (!allowed.ok) return allowed;
-          if (scopeRef.current !== at) return { ok: false as const, error: 'scope_changed' };
+          if (!allowed.ok) return fail('company', allowed.error);
+          if (scopeRef.current !== at) return fail('company', 'scope_changed');
         }
         // The layout may have changed while the dialog was open.
         const latest = currentOverlay();
@@ -856,7 +865,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
           updatedAt: record.updatedAt,
         };
         const saved = await persist(next);
-        if (!saved.ok) return saved;
+        if (!saved.ok) return fail('save', saved.error);
         shellui.toast({
           type: 'success',
           title: i18n.t('marketplace.installed', {
@@ -869,6 +878,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
           },
         });
         return { ok: true as const, app: stored };
+      } catch (error) {
+        return fail('save', 'install_failed', error);
       } finally {
         installLockRef.current = false;
       }

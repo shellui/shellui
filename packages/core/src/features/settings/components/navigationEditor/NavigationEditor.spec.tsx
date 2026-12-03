@@ -7,7 +7,9 @@ import en from '../../../../i18n/translations/en/settings.json';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NavigationGroup, NavigationItem, ShellUIConfig } from '../../../config/types';
 import { ConfigContext } from '../../../config/ConfigProvider';
+import { shellui } from '@shellui/sdk';
 import { NavigationProvider } from '../../../marketplace/NavigationProvider';
+import { NAVIGATION_OVERLAY_STORAGE_KEY } from '../../../marketplace/normalizeMarketplaceConfig';
 import { CustomizeNavigation } from './NavigationEditor';
 
 const page = vi.hoisted(() => ({ config: {} as unknown as ShellUIConfig }));
@@ -63,23 +65,27 @@ function typeInto(input: HTMLInputElement, text: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+async function mount() {
+  const Probe = () => {
+    sidebar = useContext(ConfigContext)?.config.navigation ?? [];
+    return null;
+  };
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  await act(async () => {
+    root.render(
+      <NavigationProvider>
+        <Probe />
+        <CustomizeNavigation />
+      </NavigationProvider>,
+    );
+  });
+  await tick();
+}
+
 describe('CustomizeNavigation', () => {
   beforeEach(async () => {
     localStorage.clear();
-    const Probe = () => {
-      sidebar = useContext(ConfigContext)?.config.navigation ?? [];
-      return null;
-    };
-    root = createRoot(document.body.appendChild(document.createElement('div')));
-    await act(async () => {
-      root.render(
-        <NavigationProvider>
-          <Probe />
-          <CustomizeNavigation />
-        </NavigationProvider>,
-      );
-    });
-    await tick();
+    await mount();
   });
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -159,5 +165,63 @@ describe('CustomizeNavigation', () => {
     await tick();
     expect(document.querySelectorAll('[data-slot="nav-editor-section"]')).toHaveLength(2);
     expect(sidebar.some((entry) => 'key' in entry && entry.key === 'custom:section-1')).toBe(true);
+  });
+});
+
+describe('CustomizeNavigation with an app installed before app/', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    localStorage.setItem(
+      NAVIGATION_OVERLAY_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        installedApps: [
+          {
+            id: 'notes',
+            name: 'Notes',
+            origin: 'https://notes.example',
+            url: 'https://notes.example/',
+            path: 'notes',
+            thirdParty: true,
+            capabilities: ['theme', 'locale', 'ui'],
+            installedAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        order: ['notes'],
+        hiddenPaths: [],
+        pinnedPaths: ['notes'],
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    await mount();
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await act(async () => root.unmount());
+    document.body.innerHTML = '';
+  });
+
+  it('moves it under app/ and shows its source and permissions', () => {
+    const notes = sidebar.find(
+      (entry) => 'path' in entry && entry.path === 'app/notes',
+    ) as NavigationItem;
+    expect(notes.hidden).toBeUndefined();
+    const panel = document.querySelector('[data-slot="nav-editor-app"]') as HTMLElement;
+    expect(panel.textContent).toContain('https://notes.example');
+    expect(panel.querySelector('legend')?.textContent).toBe('Permissions');
+    expect(panel.querySelectorAll('input[type="checkbox"]')).toHaveLength(4);
+  });
+
+  it('asks before it uninstalls', async () => {
+    const dialog = vi.spyOn(shellui, 'dialog').mockImplementation(() => '');
+    const uninstall = [...document.querySelectorAll('[data-slot="nav-editor-app"] button')].find(
+      (b) => b.textContent === 'Uninstall',
+    ) as HTMLButtonElement;
+    await act(async () => uninstall.click());
+    expect(dialog).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Uninstall Notes?', mode: 'delete' }),
+    );
+    expect(sidebar.some((entry) => 'path' in entry && entry.path === 'app/notes')).toBe(true);
   });
 });

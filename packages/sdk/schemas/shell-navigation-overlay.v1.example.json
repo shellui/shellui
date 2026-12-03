@@ -6,7 +6,7 @@
       "name": "Notes",
       "origin": "https://notes.example.com",
       "url": "https://notes.example.com/app",
-      "path": "notes",
+      "path": "app/notes",
       "icon": "https://notes.example.com/icon.svg",
       "thirdParty": true,
       "capabilities": ["theme", "locale", "ui", "storage"],
@@ -16,8 +16,8 @@
   ],
   "order": ["group:main", "custom:work"],
   "hiddenPaths": ["/archive"],
-  "titles": { "notes": "Team notes" },
-  "sections": [{ "id": "custom:work", "title": "Work", "paths": ["notes"] }],
+  "titles": { "app/notes": "Team notes" },
+  "sections": [{ "id": "custom:work", "title": "Work", "paths": ["app/notes"] }],
   "deletedSectionIds": ["group:chrome"],
   "updatedAt": "2026-11-20T02:43:00.000Z"
 }

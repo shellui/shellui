@@ -172,7 +172,8 @@ export function NavigationContent({
           isActive={isActive}
           aria-current={isActive ? 'page' : undefined}
           tooltip={itemLabel}
-          className="shellui-nav-row w-full"
+          // Leaves room between the label and the Unpin button of a pinned app.
+          className="shellui-nav-row w-full group-has-data-[sidebar=menu-action]/menu-item:pr-10"
         >
           {linkOrTrigger}
         </SidebarMenuButton>
@@ -183,6 +184,7 @@ export function NavigationContent({
           >
             <SidebarMenuAction
               showOnHover
+              className="right-1.5"
               aria-label={t('marketplace.unpinApp', { name: pinnedApp.name })}
               onClick={() => unpin(pinnedApp)}
             >

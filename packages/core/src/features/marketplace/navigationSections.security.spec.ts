@@ -205,7 +205,7 @@ describe('an installed app after the end group', () => {
     name: 'Notes',
     origin: 'https://notes.example',
     url: 'https://notes.example/app/',
-    path: 'notes',
+    path: 'app/notes',
     thirdParty: true as const,
     capabilities: ['theme', 'locale'] as InstalledAppRecord['capabilities'],
     installedAt: '2026-01-01T00:00:00.000Z',
@@ -217,9 +217,9 @@ describe('an installed app after the end group', () => {
     entries.map((entry) => ('key' in entry ? entry.key : 'path' in entry ? entry.path : ''));
 
   it('stays sortable and can sit above the end group', () => {
-    const merged = withApp({ order: ['notes', 'group:main'] });
+    const merged = withApp({ order: ['app/notes', 'group:main'] });
     const keys = keysOf(merged);
-    expect(keys.indexOf('notes')).toBeLessThan(keys.indexOf('group:main'));
+    expect(keys.indexOf('app/notes')).toBeLessThan(keys.indexOf('group:main'));
     expect(keys.indexOf('group:main')).toBeLessThan(keys.indexOf('group:footer'));
     expect(keys.indexOf('group:footer')).toBeLessThan(keys.indexOf('marketplace'));
     expect(keys[keys.length - 2]).toBe('group:footer');
@@ -228,9 +228,9 @@ describe('an installed app after the end group', () => {
 
   it('can join a section, while the end group and Marketplace keep their place', () => {
     const merged = withApp({
-      sections: [{ id: 'custom:work', title: 'Work', paths: ['notes'] }],
+      sections: [{ id: 'custom:work', title: 'Work', paths: ['app/notes'] }],
     });
-    expect(find(merged, 'custom:work')?.items.map((i) => i.path)).toEqual(['notes']);
+    expect(find(merged, 'custom:work')?.items.map((i) => i.path)).toEqual(['app/notes']);
     const keys = keysOf(merged);
     expect(keys.indexOf('custom:work')).toBeLessThan(keys.indexOf('group:footer'));
     expect(keys.indexOf('group:footer')).toBeLessThan(keys.indexOf('marketplace'));

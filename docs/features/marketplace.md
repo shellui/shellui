@@ -63,6 +63,8 @@ A section id is `group:<slug>`, from the English title of a section in your conf
 
 The shell adds a **Marketplace** item (lucide `store` icon, bundled) to the bottom section, right before the item with path `settings`, or last in that section when there is none. It is locked. To use your own item, add one with path `marketplace` to your navigation.
 
+Installed apps live under `app/`: the Docs app opens at `#/app/docs`. A config navigation item cannot use `app` as its first path segment, so an install never takes a shell or config route. A layout saved before this moves its apps, pins, titles, order and sections to `app/<path>` when it loads.
+
 A new install is pinned, and a toast offers to open it. Hover a pinned app in the sidebar to unpin it; the toast offers Undo. An unpinned app stays installed and keeps its route, so My applications in Shellui Marketplace still opens it. When the config has a group titled `Applications`, new apps are added to it.
 
 ## Company apps
@@ -85,7 +87,7 @@ Items with `locked: true` stay visible. People cannot hide or remove them.
 
 Static navigation items keep their current behavior, including `safeForAuthToken` and `childFrames` when you set them in config.
 
-Every app installed at runtime is treated as third-party, whatever the catalog says. Installs start with **theme** and **language** only. **Interface**, **navigation**, **storage**, and **AI** are granted only after the person confirms in the host dialog. The dialog always appears, and it appears again when an installed app changes its origin, URL, or capabilities. The dialog names the app, its origin, and the capabilities that will be granted. Grants are stored on the install and can be changed later in Settings, under Installed apps, without uninstalling.
+Every app installed at runtime is treated as third-party, whatever the catalog says. Installs start with **theme** and **language** only. **Interface**, **navigation**, **storage**, and **AI** are granted only after the person confirms in the host dialog. The dialog always appears, and it appears again when an installed app changes its origin, URL, or capabilities. The dialog names the app, its origin, and the capabilities that will be granted. Grants are stored on the install and can be changed later in Settings > Navigation, under the app's **Permissions**, without uninstalling. **Uninstall** there asks first.
 
 **Sign-in** and **embedded frames** are never granted to a third-party install. A payload that asks for `auth`, `safeForAuthToken`, or `childFrames` does not receive them.
 
@@ -93,8 +95,8 @@ Third-party iframes use `referrerPolicy="no-referrer"`, a sandbox of `allow-same
 
 ## Security model
 
-- **One check for every layout.** Runtime installs, a layout read from `localStorage`, and a layout read from Identity all go through the same validator. It refuses `auth`, the shell's own origin, loopback and private hosts (except `http://localhost` in development), reserved paths, more than 100 apps, and a document over 64 KB. The JSON Schema lives in `packages/sdk/schemas/navigation-overlay.v1.json` and is shared with Identity, with a contract test on each side.
-- **Core paths stay with the shell.** `admin` (or your configured admin path), `__settings`, `legal`, `files`, `login`, `marketplace`, `settings`, and anything starting with `__` cannot be claimed by an app, and `..` or encoded slashes are refused.
+- **One check for every layout.** Runtime installs, a layout read from `localStorage`, and a layout read from Identity all go through the same validator. It refuses `auth`, the shell's own origin, loopback and private hosts (except `http://localhost` in development), traversing paths, more than 100 apps, and a document over 64 KB. The JSON Schema lives in `packages/sdk/schemas/navigation-overlay.v1.json` and is shared with Identity, with a contract test on each side.
+- **Core paths stay with the shell.** Every installed app lives under `app/`, so `admin` (or your configured admin path), `__settings`, `legal`, `files`, `login`, `marketplace`, `settings`, and anything starting with `__` stay with the shell. A stored app outside `app/` is skipped, and `..` or encoded slashes are refused.
 - **Third-party frames get appearance, language, region, and layout only.** They never receive the user, a token, the navigation list, admin data, or service URLs.
 - **Short message allowlist.** A third-party frame can send `SHELLUI_INITIALIZED`, `SHELLUI_SETTINGS_REQUESTED`, `SHELLUI_CONTENT_SCROLL`, and the message types of the capabilities it was granted. Anything else is dropped. `SHELLUI_SETTINGS_UPDATED` is accepted only from the shell's own Settings page and cookie preferences page.
 - **Honest labels.** A third-party app's navigation label ends with "(third-party)", and its toasts and dialogs are prefixed with the app name.
@@ -128,7 +130,7 @@ shellui add notes --api-url https://api.marketplace.shellui.com
 shellui add notes --allow-auth
 ```
 
-The CLI reads `GET {apiUrl}/api/apps/<app-id>`. The default `apiUrl` is `https://api.marketplace.shellui.com`. It appends a `NavigationItem` to `shellui.config.json` (or `shellui.navigation.config.json` when config is split). The URL must be HTTPS. The CLI decides for itself whether an app is official: its origin has to be on a short built-in list (`https://admin.shellui.com`, `https://dashboard.shellui.com`, `https://files.shellui.com`). Other `shellui.com` hosts are not official. The catalog's own flags are ignored. A non-official app that sets `safeForAuthToken` is refused unless you pass `--allow-auth`. Paths that the shell routes itself (`admin`, `__settings`, `legal`, `files`, `login`, `marketplace`, `settings`) are refused. An existing path is left unchanged and the command exits with an error. The command prints the name, path, URL, whether the URL is official, and whether the token will be shared.
+The CLI reads `GET {apiUrl}/api/apps/<app-id>`. The default `apiUrl` is `https://api.marketplace.shellui.com`. It appends a `NavigationItem` to `shellui.config.json` (or `shellui.navigation.config.json` when config is split). The URL must be HTTPS. The CLI decides for itself whether an app is official: its origin has to be on a short built-in list (`https://admin.shellui.com`, `https://dashboard.shellui.com`, `https://files.shellui.com`). Other `shellui.com` hosts are not official. The catalog's own flags are ignored. A non-official app that sets `safeForAuthToken` is refused unless you pass `--allow-auth`. Paths that the shell keeps for itself (`admin`, `app`, `__settings`, `legal`, `files`, `login`, `marketplace`, `settings`) are refused. An existing path is left unchanged and the command exits with an error. The command prints the name, path, URL, whether the URL is official, and whether the token will be shared.
 
 ## SDK
 
@@ -148,3 +150,5 @@ await shellui.marketplace.pinApp('notes', false);
 ```
 
 Listed apps carry `source` (`user` or `company`) and `pinned`. To open an app, call `shellui.navigate('/' + app.path)`. The host rejects `shellui.marketplace.*` messages from every other origin.
+
+`installApp` rejects with an error whose message is a key: `confirmation_declined`, `third_party_disabled`, `marketplace_disabled`, `origin_in_use` (a config item already uses that origin, so the app is part of this shell), `invalid_request`, `too_many_apps`, `not_saved`, `install_failed`, or `timeout`. The shell logs the app id, the step and the reason in the console. Older shells may also answer `path_reserved`.

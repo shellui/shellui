@@ -1,4 +1,4 @@
-import { GROUP_KEY_PREFIX, isReservedAppPath } from '@shellui/sdk';
+import { GROUP_KEY_PREFIX, INSTALLED_APP_SEGMENT } from '@shellui/sdk';
 import type { NavigationGroup, NavigationItem } from '../config/types';
 import {
   MARKETPLACE_NAV_ICON,
@@ -242,14 +242,13 @@ export function installedAppNavigationItem(
  * The marketplace route goes before Settings in the bottom section when that path is unused.
  * Installed apps show when pinned (every one, for a layout saved before pins). Company apps
  * show unless the person hid them.
- * An installed app on a reserved core path is skipped, so `/admin`, `/__settings` and the
+ * An installed app outside `app/` is skipped, so `/admin`, `/__settings` and the
  * other core routes always stay with the shell, whatever a stored layout says.
  */
 export function mergeNavigationOverlay(
   navigation: readonly NavigationEntry[] | undefined,
   overlay: NavigationOverlay | null | undefined,
   marketplaceItem?: NavigationItem | null,
-  reservedPaths?: Iterable<string>,
   companyApps?: readonly InstalledAppRecord[],
 ): NavigationEntry[] {
   const base = cloneNavigation(navigation ?? []);
@@ -294,7 +293,6 @@ export function mergeNavigationOverlay(
       (typeof entry.title === 'string' ? entry.title : entry.title.en) === 'Applications',
   );
   const pinned = overlay?.pinnedPaths ? new Set(overlay.pinnedPaths) : null;
-  const reserved = [...(reservedPaths ?? [])];
   const userIds = new Set((overlay?.installedApps ?? []).map((app) => app.id));
   const apps = [
     ...(overlay?.installedApps ?? []).map((app) => ({
@@ -307,7 +305,8 @@ export function mergeNavigationOverlay(
       .map((app) => ({ app, shown: !hidden.has(app.path) })),
   ];
   for (const { app, shown } of apps) {
-    if (!app.path || staticPaths.has(app.path) || isReservedAppPath(app.path, reserved)) continue;
+    const namespaced = app.path?.toLowerCase().startsWith(`${INSTALLED_APP_SEGMENT}/`);
+    if (!namespaced || staticPaths.has(app.path)) continue;
     // An unpinned app keeps its route (My applications opens it) but leaves the sidebar.
     const item = installedAppNavigationItem(app, titles[app.path]);
     const entry = shown ? item : { ...item, hidden: true };
