@@ -77,17 +77,14 @@ const stripSensitiveUserFields = (settings: Settings): Settings => {
   };
 };
 
-const APP_SETTINGS_KEYS = ['appearance', 'language', 'layout'] as const;
-
 /** Keep current settings and apply only theme, language and layout from a flagged app. */
 function mergeAppSettingsUpdate(current: Settings, incoming: Settings): Settings {
-  const next = { ...current };
-  for (const key of APP_SETTINGS_KEYS) {
-    if (incoming[key] !== undefined) {
-      next[key] = incoming[key] as Settings[typeof key];
-    }
-  }
-  return next;
+  return {
+    ...current,
+    ...(incoming.appearance !== undefined ? { appearance: incoming.appearance } : {}),
+    ...(incoming.language !== undefined ? { language: incoming.language } : {}),
+    ...(incoming.layout !== undefined ? { layout: incoming.layout } : {}),
+  };
 }
 
 const defaultAppearance: Appearance = {
