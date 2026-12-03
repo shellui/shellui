@@ -105,6 +105,7 @@ export const AI_CSP_CONNECT_SRC = [
  * @param {string[]} [opts.frameSrc]
  * @param {string} [opts.reportUri]
  * @param {boolean} [opts.aiEnabled] - Widen CSP for WebLLM / Ollama when on-device AI is enabled.
+ * @param {string} [opts.marketplaceApiUrl] - Shellui Marketplace API (company library and install checks).
  */
 export function buildShellContentSecurityPolicy(opts = {}) {
   const scriptParts = ["'self'"];
@@ -125,6 +126,13 @@ export function buildShellContentSecurityPolicy(opts = {}) {
       connectParts.push(new URL(opts.backendUrl).origin);
     } catch {
       // ignore invalid backend url
+    }
+  }
+  if (opts.marketplaceApiUrl) {
+    try {
+      connectParts.push(new URL(opts.marketplaceApiUrl).origin);
+    } catch {
+      // ignore invalid marketplace api url
     }
   }
   if (opts.aiEnabled) {
@@ -167,6 +175,17 @@ export function buildShellContentSecurityPolicy(opts = {}) {
   return directives.join('; ');
 }
 
+const DEFAULT_MARKETPLACE_API_URL = 'https://api.marketplace.shellui.com';
+
+/** The API a shell calls when Shellui Marketplace is on, or null. */
+function marketplaceApiUrlOf(marketplace) {
+  if (marketplace === true) return DEFAULT_MARKETPLACE_API_URL;
+  if (!marketplace || typeof marketplace !== 'object') return null;
+  return typeof marketplace.apiUrl === 'string' && marketplace.apiUrl.trim()
+    ? marketplace.apiUrl.trim()
+    : DEFAULT_MARKETPLACE_API_URL;
+}
+
 /**
  * Resolve CSP header names/values from shellui config.
  * Default: report-only (staged rollout).
@@ -190,6 +209,7 @@ export function resolveShellCspHeaders(shelluiConfig, cspOpts = {}) {
     frameSrc: cspOpts.frameSrc ?? cspConfig.frameSrc,
     reportUri: cspOpts.reportUri ?? cspConfig.reportUri,
     aiEnabled,
+    marketplaceApiUrl: marketplaceApiUrlOf(shelluiConfig?.marketplace),
   });
 
   const headers = {};

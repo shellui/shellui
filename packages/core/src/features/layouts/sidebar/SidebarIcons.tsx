@@ -1,5 +1,6 @@
 import { cn } from '../../../lib/utils';
 import { isUnsafeNavIconSrc } from '../../marketplace/icons';
+import { MARKETPLACE_NAV_ICON } from '../../marketplace/normalizeMarketplaceConfig';
 import { isAppIcon } from './sidebarUtils';
 
 /** Inline SVG: external link (arrow up right). Bundled so consumers don't need to serve static SVGs. */
@@ -41,6 +42,54 @@ function LucideSvg({ className, children }: { className?: string; children: Reac
     >
       {children}
     </svg>
+  );
+}
+
+/** lucide store. Bundled for the Marketplace item, so a host without the file still shows it. */
+export function StoreIcon({ className }: { className?: string }) {
+  return (
+    <LucideSvg className={className}>
+      <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+      <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+      <path d="M2 7h20" />
+      <path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" />
+    </LucideSvg>
+  );
+}
+
+/** lucide pin */
+export function PinIcon({ className }: { className?: string }) {
+  return (
+    <LucideSvg className={className}>
+      <path d="M12 17v5" />
+      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </LucideSvg>
+  );
+}
+
+/** lucide pin-off */
+export function PinOffIcon({ className }: { className?: string }) {
+  return (
+    <LucideSvg className={className}>
+      <path d="M12 17v5" />
+      <path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" />
+      <path d="m2 2 20 20" />
+      <path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" />
+    </LucideSvg>
+  );
+}
+
+/** lucide building-2 */
+export function BuildingIcon({ className }: { className?: string }) {
+  return (
+    <LucideSvg className={className}>
+      <path d="M10 12h4" />
+      <path d="M10 8h4" />
+      <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+      <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+      <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+    </LucideSvg>
   );
 }
 
@@ -123,6 +172,9 @@ export function DefaultNavIcon({ className }: { className?: string }) {
 export function NavIcon({ src, className }: { src?: string | null; className?: string }) {
   if (!src || isUnsafeNavIconSrc(src)) {
     return <DefaultNavIcon className={className} />;
+  }
+  if (src === MARKETPLACE_NAV_ICON) {
+    return <StoreIcon className={cn('size-4', className)} />;
   }
 
   if (isAppIcon(src)) {

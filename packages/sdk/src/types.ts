@@ -115,6 +115,17 @@ export interface SettingsHosting {
 }
 
 /**
+ * Shellui Marketplace, when the host turned it on (`marketplace` in shellui.config.json).
+ * The admin app reads `apiUrl` to manage company apps.
+ */
+export interface SettingsMarketplace {
+  /** Directory page loaded in the shell. */
+  url: string;
+  /** marketplace-service base URL (no trailing slash). */
+  apiUrl: string;
+}
+
+/**
  * Email-service connection from host `email` in shellui.config.json.
  * Used by iframe apps that need the email API base URL.
  */
@@ -373,6 +384,8 @@ export interface Settings {
    * differs and the item does not set `hosting`.
    */
   hosting?: SettingsHosting | null;
+  /** Shellui Marketplace URLs. Null when it is off, in the desktop app, and for third-party apps. */
+  marketplace?: SettingsMarketplace | null;
   /**
    * Email-service connection (from host `email` in shellui.config.json).
    * Omitted or null when `email` is not set.

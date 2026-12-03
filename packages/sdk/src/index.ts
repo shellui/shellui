@@ -103,6 +103,7 @@ export type {
   SettingsAdministrationNavigationItem,
   SettingsStorage,
   SettingsHosting,
+  SettingsMarketplace,
   SettingsEmail,
   SettingsAiService,
   ThemeColorsMode,
@@ -826,6 +827,8 @@ export {
   MARKETPLACE_INSTALL_RESULT,
   MARKETPLACE_LIST,
   MARKETPLACE_LIST_RESULT,
+  MARKETPLACE_PIN,
+  MARKETPLACE_PIN_RESULT,
   MARKETPLACE_UNINSTALL,
   MARKETPLACE_UNINSTALL_RESULT,
 } from './marketplace/messages.js';

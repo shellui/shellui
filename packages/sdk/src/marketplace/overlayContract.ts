@@ -19,6 +19,7 @@ export const OVERLAY_LIMITS = {
   maxApps: 100,
   maxOrder: 200,
   maxHiddenPaths: 200,
+  maxPinnedPaths: 100,
   maxTitles: 100,
   maxTitleLength: 40,
   maxSections: 12,
@@ -91,6 +92,11 @@ export interface NavigationOverlayShape<App = InstalledAppRecordShape> {
   installedApps: App[];
   order: string[];
   hiddenPaths: string[];
+  /**
+   * Installed apps shown in the sidebar. Missing means every installed app is shown, which is
+   * how a layout saved before pins existed reads. Company apps are shown unless hidden.
+   */
+  pinnedPaths?: string[];
   /** Custom item titles by path. Absent when none. */
   titles?: Record<string, string>;
   /** Sections the person arranged or created. Absent when none. */
@@ -144,6 +150,7 @@ const DOCUMENT_KEYS = new Set([
   'installedApps',
   'order',
   'hiddenPaths',
+  'pinnedPaths',
   'titles',
   'sections',
   'deletedSectionIds',
@@ -487,7 +494,13 @@ export function validateNavigationOverlay(
 
   const order = boundedStrings(payload.order, OVERLAY_LIMITS.maxOrder);
   const hiddenPaths = boundedStrings(payload.hiddenPaths, OVERLAY_LIMITS.maxHiddenPaths);
-  if (options.strict && (!order || !hiddenPaths)) return { ok: false, error: 'invalid_request' };
+  const pinnedPaths =
+    payload.pinnedPaths === undefined
+      ? undefined
+      : boundedStrings(payload.pinnedPaths, OVERLAY_LIMITS.maxPinnedPaths);
+  if (options.strict && (!order || !hiddenPaths || pinnedPaths === null)) {
+    return { ok: false, error: 'invalid_request' };
+  }
 
   const strict = Boolean(options.strict);
   const titles = readTitles(payload.titles, strict);
@@ -523,6 +536,8 @@ export function validateNavigationOverlay(
       installedApps,
       order: order ?? [],
       hiddenPaths: hiddenPaths ?? [],
+      // A bad list reads as no pins at all, so nothing shows that the person did not pin.
+      ...(pinnedPaths === undefined ? {} : { pinnedPaths: pinnedPaths ?? [] }),
       ...(titles && Object.keys(titles).length ? { titles } : {}),
       ...(sections?.length ? { sections } : {}),
       ...(deletedSectionIds?.length ? { deletedSectionIds } : {}),

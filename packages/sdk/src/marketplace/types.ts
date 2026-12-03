@@ -12,6 +12,10 @@ export interface MarketplaceAppInfo {
   capabilities: AppCapability[];
   installedAt: string;
   updatedAt: string;
+  /** `company` when an admin installed it for everyone. Members cannot uninstall those. */
+  source?: 'user' | 'company';
+  /** Shown in the sidebar. */
+  pinned?: boolean;
 }
 
 /**

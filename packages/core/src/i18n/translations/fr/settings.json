@@ -20,7 +20,8 @@
     "ai": "IA",
     "mcpAgents": "Agents MCP / IA",
     "develop": "Développement",
-    "serviceWorker": "Service Worker"
+    "serviceWorker": "Service Worker",
+    "marketplace": "Marketplace"
   },
   "userAccount": {
     "profile": {
@@ -883,5 +884,27 @@
     "undo": "Annuler",
     "dragInstructions": "Appuyez sur Espace pour saisir. Utilisez les flèches pour déplacer. Appuyez sur Espace pour déposer ou sur Échap pour annuler.",
     "bottom": "Bas de la barre latérale"
+  },
+  "marketplaceApps": {
+    "description": "Les applications installées depuis Shellui Marketplace, et celles que votre administrateur a définies pour tout le monde.",
+    "loading": "Chargement de vos applications…",
+    "empty": "Aucune application pour l'instant",
+    "emptyHint": "Les applications installées depuis Shellui Marketplace apparaissent ici.",
+    "browse": "Parcourir Shellui Marketplace",
+    "source": {
+      "user": "Installée par vous",
+      "company": "Définie par votre administrateur"
+    },
+    "companyHint": "Votre administrateur l'a installée pour tout le monde. Seul un administrateur peut la retirer.",
+    "showInSidebar": "Afficher dans la barre latérale",
+    "showInSidebarFor": "Afficher {{name}} dans la barre latérale",
+    "uninstall": "Désinstaller",
+    "failed": "Votre modification n'a pas été enregistrée. Réessayez.",
+    "uninstallConfirm": {
+      "title": "Désinstaller {{name}} ?",
+      "description": "{{name}} quitte votre barre latérale et Mes applications. Vous pouvez la réinstaller depuis Shellui Marketplace.",
+      "confirm": "Désinstaller",
+      "cancel": "Annuler"
+    }
   }
 }

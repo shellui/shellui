@@ -122,7 +122,9 @@ export const SettingsView = () => {
     }
     const marketplace = normalizeMarketplaceConfig(config?.marketplace);
     if (!marketplace?.navigationCustomization.enabled) {
-      routes = routes.filter((route) => route.path !== 'navigation');
+      routes = routes.filter(
+        (route) => route.path !== 'navigation' && route.path !== 'marketplace',
+      );
     }
     return routes;
   }, [
@@ -209,6 +211,7 @@ export const SettingsView = () => {
     const preferenceTailRoutes = [
       ...settingsNavRoutes.filter((route) => route.path === 'storage'),
       ...settingsNavRoutes.filter((route) => route.path === 'ai'),
+      ...settingsNavRoutes.filter((route) => route.path === 'marketplace'),
     ];
     const mcpAgentsNavRows =
       mcpAgentsRoute !== undefined

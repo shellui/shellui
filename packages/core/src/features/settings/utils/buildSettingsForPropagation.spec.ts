@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Settings } from '@shellui/sdk';
 import type { AuthSession } from '../../auth/types';
-import { frameAuthPropagationOptions } from '../../auth/appBackend/frameAuth';
+import {
+  childFrameAuthPropagationOptions,
+  frameAuthPropagationOptions,
+} from '../../auth/appBackend/frameAuth';
 import type { ShellUIConfig } from '../../config/types';
 import { replaceInstalledAppRecords } from '../../marketplace/installedAppRegistry';
 import { buildSettingsForPropagation } from './buildSettingsForPropagation';
@@ -833,5 +836,67 @@ describe('settings for an installed third-party app', () => {
     expect(build(false).ai?.enabled).toBe(false);
     expect(build(true).ai?.enabled).toBe(true);
     expect(build(true).ai?.ollamaEnabled).toBe(false);
+  });
+});
+
+describe('buildSettingsForPropagation marketplace', () => {
+  const marketplace = { url: 'https://mkt.example/', apiUrl: 'https://api.mkt.example/' };
+  const urls = { url: 'https://mkt.example', apiUrl: 'https://api.mkt.example' };
+  const config = {
+    title: 'Shell',
+    navigation: [{ label: 'Notes', path: 'notes', url: 'https://notes.example/' }],
+    backend: {
+      type: 'shellui',
+      url: 'https://id.example',
+      adminUrl: 'https://admin.example/',
+    },
+    marketplace,
+  } as unknown as ShellUIConfig;
+
+  const forFrame = (frameSrc: string) =>
+    buildSettingsForPropagation(
+      baseSettings,
+      config,
+      'en',
+      frameAuthPropagationOptions({
+        frameSrc,
+        config,
+        shellAccessToken: null,
+        getAppSession: () => null,
+        shellOrigin: 'https://shell.example',
+      }),
+    );
+
+  it('sends the marketplace URLs to shell-owned and admin frames only', () => {
+    expect(forFrame('https://shell.example/admin').marketplace).toEqual(urls);
+    expect(forFrame('https://admin.example/#/marketplace').marketplace).toEqual(urls);
+    expect(forFrame('https://shell.example/__settings/marketplace').marketplace).toEqual(urls);
+    expect(
+      buildSettingsForPropagation(baseSettings, { title: 'Shell' } as ShellUIConfig, 'en', {
+        includeMarketplace: true,
+      }).marketplace,
+    ).toBeNull();
+  });
+
+  it('does not send them to a configured foreign-origin nav app', () => {
+    expect(forFrame('https://notes.example/').marketplace).toBeNull();
+  });
+
+  it('does not send them to a child frame', () => {
+    const settings = buildSettingsForPropagation(baseSettings, config, 'en', {
+      ...childFrameAuthPropagationOptions({
+        identity: null,
+        getAppSession: () => null,
+      }),
+    });
+    expect(settings.marketplace).toBeNull();
+  });
+
+  it('never sends them to a third-party app', () => {
+    const settings = buildSettingsForPropagation(baseSettings, config, 'en', {
+      thirdParty: { ai: false },
+      includeMarketplace: true,
+    });
+    expect(settings.marketplace).toBeNull();
   });
 });

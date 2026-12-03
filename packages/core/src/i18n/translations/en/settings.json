@@ -20,7 +20,8 @@
     "ai": "AI",
     "mcpAgents": "MCP / AI agents",
     "develop": "Develop",
-    "serviceWorker": "Service Worker"
+    "serviceWorker": "Service Worker",
+    "marketplace": "Marketplace"
   },
   "userAccount": {
     "profile": {
@@ -883,5 +884,27 @@
     "undo": "Undo",
     "dragInstructions": "Press Space to pick up. Use the arrow keys to move. Press Space to drop or Escape to cancel.",
     "bottom": "Bottom of sidebar"
+  },
+  "marketplaceApps": {
+    "description": "Applications you installed from Shellui Marketplace, and the ones your admin set for everyone.",
+    "loading": "Loading your applications…",
+    "empty": "No applications yet",
+    "emptyHint": "Apps you install from Shellui Marketplace show up here.",
+    "browse": "Browse Shellui Marketplace",
+    "source": {
+      "user": "Installed by you",
+      "company": "Set by your admin"
+    },
+    "companyHint": "Your admin installed this for everyone. Only an admin can remove it.",
+    "showInSidebar": "Show in sidebar",
+    "showInSidebarFor": "Show {{name}} in sidebar",
+    "uninstall": "Uninstall",
+    "failed": "Your change was not saved. Try again.",
+    "uninstallConfirm": {
+      "title": "Uninstall {{name}}?",
+      "description": "{{name}} leaves your sidebar and My applications. You can install it again from Shellui Marketplace.",
+      "confirm": "Uninstall",
+      "cancel": "Cancel"
+    }
   }
 }

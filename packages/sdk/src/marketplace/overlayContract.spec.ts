@@ -84,10 +84,28 @@ describe('navigation overlay contract (shared with identity-service)', () => {
     expect(result.ok && Object.keys(result.overlay)).not.toContain('titles');
   });
 
+  it('keeps pinnedPaths only when the document has them', () => {
+    const legacy = validateNavigationOverlay(example, context, { strict: true });
+    expect(legacy.ok && 'pinnedPaths' in legacy.overlay).toBe(false);
+    const pinned = validateNavigationOverlay(
+      { ...clone(example), pinnedPaths: ['notes'] },
+      context,
+      {
+        strict: true,
+      },
+    );
+    expect(pinned.ok && pinned.overlay.pinnedPaths).toEqual(['notes']);
+    const bad = { ...clone(example), pinnedPaths: ['a', 'a'] };
+    expect(validateNavigationOverlay(bad, context, { strict: true }).ok).toBe(false);
+    const lenient = validateNavigationOverlay(bad, context);
+    expect(lenient.ok && lenient.overlay.pinnedPaths).toEqual([]);
+  });
+
   it('matches the schema constants', () => {
     expect(schema.properties.installedApps.maxItems).toBe(OVERLAY_LIMITS.maxApps);
     expect(schema.properties.order.maxItems).toBe(OVERLAY_LIMITS.maxOrder);
     expect(schema.properties.hiddenPaths.maxItems).toBe(OVERLAY_LIMITS.maxHiddenPaths);
+    expect(schema.properties.pinnedPaths.maxItems).toBe(OVERLAY_LIMITS.maxPinnedPaths);
     expect(app.properties.id.maxLength).toBe(OVERLAY_LIMITS.maxIdLength);
     expect(app.properties.name.maxLength).toBe(OVERLAY_LIMITS.maxNameLength);
     expect(app.properties.url.maxLength).toBe(OVERLAY_LIMITS.maxUrlLength);

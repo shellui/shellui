@@ -35,6 +35,9 @@ export function applyPendingRemovals(
         installedApps: result.installedApps.filter((app) => app.id !== removal.appId),
         order: result.order.filter((path) => path !== existing.path),
         hiddenPaths: result.hiddenPaths.filter((path) => path !== existing.path),
+        ...(result.pinnedPaths
+          ? { pinnedPaths: result.pinnedPaths.filter((path) => path !== existing.path) }
+          : {}),
       };
       continue;
     }

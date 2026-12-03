@@ -9,7 +9,10 @@ export const DEFAULT_MARKETPLACE_URL = 'https://marketplace.shellui.com';
 export const DEFAULT_MARKETPLACE_API_URL = 'https://api.marketplace.shellui.com';
 
 export const MARKETPLACE_NAV_PATH = 'marketplace';
-export const MARKETPLACE_NAV_LABEL = 'Shellui Marketplace';
+/** Sidebar label. The page and dialogs still say Shellui Marketplace. */
+export const MARKETPLACE_NAV_LABEL = { en: 'Marketplace', fr: 'Marketplace' };
+/** Lucide `store`. Ship it as `static/icons/store.svg`, or set your own item on this path. */
+export const MARKETPLACE_NAV_ICON = '/icons/store.svg';
 
 export const NAVIGATION_OVERLAY_STORAGE_KEY = 'shellui.navigation.overlay';
 export const NAVIGATION_OVERLAY_ENDPOINT = '/api/v1/navigation-overlay';

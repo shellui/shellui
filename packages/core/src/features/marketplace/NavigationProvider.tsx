@@ -18,6 +18,8 @@ import {
   MARKETPLACE_INSTALL_RESULT,
   MARKETPLACE_LIST,
   MARKETPLACE_LIST_RESULT,
+  MARKETPLACE_PIN,
+  MARKETPLACE_PIN_RESULT,
   MARKETPLACE_UNINSTALL,
   MARKETPLACE_UNINSTALL_RESULT,
   type ShellUIMessage,
@@ -42,6 +44,7 @@ import {
   mergeNavigationOverlay,
   type NavigationEntry,
 } from './mergeNavigation';
+import { companyRecords, fetchLibrary, reportInstall } from './library';
 import { marketplaceOrigin, normalizeMarketplaceConfig } from './normalizeMarketplaceConfig';
 import {
   applyPendingRemovals,
@@ -74,9 +77,18 @@ const NOT_SAVED = 'Your change was NOT saved. Try again.';
 /** How long the shell waits for the saved layout before it stops waiting and offers a retry. */
 export const LAYOUT_READ_TIMEOUT_MS = 15_000;
 
+/** An installed app with where it came from and whether the sidebar shows it. */
+export type LibraryApp = InstalledAppRecord & { source: 'user' | 'company'; pinned: boolean };
+
+type Outcome = { ok: true } | { ok: false; error: string };
+
 export interface NavigationContextValue {
   customizationEnabled: boolean;
   installedApps: InstalledAppRecord[];
+  /** Apps this person installed, then apps their company installed for everyone. */
+  libraryApps: LibraryApp[];
+  /** Show or hide an installed app in the sidebar. It stays installed and routable. */
+  setAppPinned: (appId: string, pinned: boolean) => Promise<Outcome>;
   listInstalledApps: () => InstalledAppRecord[];
   uninstallApp: (appId: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   setAppCapabilities: (
@@ -182,6 +194,53 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const customizationOn =
     marketplace?.navigationCustomization.enabled !== false && Boolean(marketplace);
 
+  // Company library: apps an admin installed for everyone, and whether members may install.
+  const [library, setLibrary] = useState<{ enabled: boolean; apps: unknown[] }>({
+    enabled: true,
+    apps: [],
+  });
+  const libraryEnabledRef = useRef(true);
+  libraryEnabledRef.current = library.enabled;
+  const apiUrl = marketplace?.apiUrl ?? null;
+  useEffect(() => {
+    setLibrary({ enabled: true, apps: [] });
+    const token = tokenRef.current;
+    if (!apiUrl || !customizationOn || !signedIn || !token) return;
+    let active = true;
+    void fetchLibrary(apiUrl, token).then((result) => {
+      if (active && result) setLibrary({ enabled: result.enabled, apps: result.companyApps });
+    });
+    return () => {
+      active = false;
+    };
+  }, [apiUrl, customizationOn, scope, signedIn]);
+  const companyApps = useMemo<InstalledAppRecord[]>(() => {
+    if (!marketplace || !customizationOn || library.apps.length === 0) return [];
+    const staticItems = flattenNavigationItems(base.navigation ?? []);
+    const marketplaceItem = createMarketplaceNavigationItem(marketplace.url);
+    return companyRecords(library.apps, {
+      allowThirdParty: marketplace.allowThirdParty,
+      validation: createOverlayValidationContext({
+        config: base,
+        staticItems: [...staticItems, marketplaceItem],
+      }),
+      takenPaths: new Set([...staticItems.map((item) => item.path), marketplaceItem.path]),
+    });
+  }, [base, customizationOn, library.apps, marketplace]);
+  const companyAppsRef = useRef<InstalledAppRecord[]>([]);
+  companyAppsRef.current = companyApps;
+
+  /** Every app the shell runs: the person's own, then company apps they did not install. */
+  const allApps = useCallback(
+    (value: NavigationOverlay | null): InstalledAppRecord[] => {
+      if (!customizationOn) return [];
+      const own = value?.installedApps ?? [];
+      const ids = new Set(own.map((app) => app.id));
+      return [...own, ...companyApps.filter((app) => !ids.has(app.id))];
+    },
+    [companyApps, customizationOn],
+  );
+
   const mergeFor = useCallback(
     (value: NavigationOverlay | null): NavigationEntry[] => {
       if (!marketplace) return base.navigation ?? [];
@@ -190,9 +249,10 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         customizationOn ? value : null,
         createMarketplaceNavigationItem(marketplace.url),
         reservedShellPaths(base),
+        customizationOn ? companyApps : [],
       );
     },
-    [base, customizationOn, marketplace],
+    [base, companyApps, customizationOn, marketplace],
   );
   const mergedNavigation = useMemo(() => mergeFor(overlay), [mergeFor, overlay]);
   const defaultNavigation = useMemo(() => mergeFor(null), [mergeFor]);
@@ -210,11 +270,11 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       commitInstalledApps({
         config: base,
         navigation: mergeFor(value),
-        apps: customizationOn ? (value?.installedApps ?? []) : [],
+        apps: allApps(value),
         marketplaceOrigin: marketplaceOrigin(marketplace.url),
       });
     },
-    [base, customizationOn, marketplace, mergeFor],
+    [allApps, base, marketplace, mergeFor],
   );
 
   useLayoutEffect(() => {
@@ -520,11 +580,44 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         return { ok: false as const, error: 'marketplace_disabled' };
       const current = currentOverlay();
       const existing = current.installedApps.find((app) => app.id === appId);
-      if (!existing) return { ok: false as const, error: 'not_found' };
-      return persist(
+      if (!existing) {
+        // Only an admin removes a company app, from the admin Marketplace section.
+        if (companyAppsRef.current.some((app) => app.id === appId)) {
+          return { ok: false as const, error: 'company_app' };
+        }
+        return { ok: false as const, error: 'not_found' };
+      }
+      const result = await persist(
         { ...current, updatedAt: new Date().toISOString() },
         { removal: { kind: 'uninstall', appId }, removalOnly: true },
       );
+      const token = tokenRef.current;
+      if (result.ok && token) void reportInstall(marketplace.apiUrl, token, appId, 'uninstall');
+      return result;
+    },
+    [currentOverlay, customizationOn, marketplace, persist],
+  );
+
+  const setAppPinned = useCallback(
+    async (appId: string, pinned: boolean): Promise<Outcome> => {
+      if (!marketplace || !customizationOn) return { ok: false, error: 'marketplace_disabled' };
+      if (!readyRef.current) return { ok: false, error: 'layout_loading' };
+      const current = currentOverlay();
+      const own = current.installedApps.find((app) => app.id === appId);
+      const now = new Date().toISOString();
+      if (!own) {
+        const company = companyAppsRef.current.find((app) => app.id === appId);
+        if (!company) return { ok: false, error: 'not_found' };
+        // A company app is pinned until the person hides it.
+        const hiddenPaths = current.hiddenPaths.filter((path) => path !== company.path);
+        if (!pinned) hiddenPaths.push(company.path);
+        return persist({ ...current, hiddenPaths, updatedAt: now });
+      }
+      // A layout saved before pins shows every app, so its first pin change lists them all.
+      const listed = current.pinnedPaths ?? current.installedApps.map((app) => app.path);
+      const pinnedPaths = listed.filter((path) => path !== own.path);
+      if (pinned) pinnedPaths.push(own.path);
+      return persist({ ...current, pinnedPaths, updatedAt: now });
     },
     [currentOverlay, customizationOn, marketplace, persist],
   );
@@ -699,6 +792,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       // cannot queue installs behind a confirmation the person already answered.
       if (installLockRef.current) return { ok: false as const, error: 'install_in_progress' };
       if (!readyRef.current) return { ok: false as const, error: 'layout_loading' };
+      // The company turned member installs off. The service refuses them as well.
+      if (!libraryEnabledRef.current) return { ok: false as const, error: 'marketplace_disabled' };
       installLockRef.current = true;
       try {
         const current = currentOverlay();
@@ -714,6 +809,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
           takenPaths: new Set([
             ...staticItems.map((item) => item.path),
             ...current.installedApps.map((app) => app.path),
+            ...companyAppsRef.current.map((app) => app.path),
             marketplaceItem.path,
           ]),
           existing: current.installedApps.find((app) => app.id === requestedId) ?? null,
@@ -725,6 +821,18 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         // the next one.
         if (scopeRef.current !== at) return { ok: false as const, error: 'scope_changed' };
         if (!accepted) return { ok: false as const, error: 'confirmation_declined' };
+        // Signed in: the service checks the company switch before the shell saves.
+        const token = tokenRef.current;
+        if (token) {
+          const allowed = await reportInstall(
+            marketplace.apiUrl,
+            token,
+            prepared.record.id,
+            'install',
+          );
+          if (!allowed.ok) return allowed;
+          if (scopeRef.current !== at) return { ok: false as const, error: 'scope_changed' };
+        }
         // The layout may have changed while the dialog was open.
         const latest = currentOverlay();
         const record = prepared.record;
@@ -737,10 +845,30 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
           ...latest,
           installedApps,
           order: latest.order.includes(stored.path) ? latest.order : [...latest.order, stored.path],
+          // A new install is pinned. A layout saved before pins keeps showing every app.
+          ...(latest.pinnedPaths
+            ? {
+                pinnedPaths: latest.pinnedPaths.includes(stored.path)
+                  ? latest.pinnedPaths
+                  : [...latest.pinnedPaths, stored.path],
+              }
+            : {}),
           updatedAt: record.updatedAt,
         };
         const saved = await persist(next);
-        return saved.ok ? { ok: true as const, app: stored } : saved;
+        if (!saved.ok) return saved;
+        shellui.toast({
+          type: 'success',
+          title: i18n.t('marketplace.installed', {
+            name: stored.name,
+            defaultValue: '{{name}} installed. Pinned to your sidebar.',
+          }),
+          action: {
+            label: i18n.t('marketplace.open', { defaultValue: 'Open' }),
+            onClick: () => shellui.navigate(`/${stored.path}`),
+          },
+        });
+        return { ok: true as const, app: stored };
       } finally {
         installLockRef.current = false;
       }
@@ -760,7 +888,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         {
           id: (message.payload as { id?: string } | undefined)?.id,
           ok: true,
-          apps: overlayRef.current?.installedApps ?? [],
+          apps: libraryAppsRef.current,
         },
         frameIdOf(message),
       );
@@ -795,21 +923,53 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       });
     };
 
+    const onPin = (message: ShellUIMessage, event: MessageEvent) => {
+      if (event.origin !== expectedOrigin) return;
+      const payload = message.payload as
+        { id?: string; appId?: string; pinned?: unknown } | undefined;
+      void setAppPinned(payload?.appId ?? '', payload?.pinned === true).then((result) => {
+        reply(
+          MARKETPLACE_PIN_RESULT,
+          result.ok
+            ? { id: payload?.id, ok: true }
+            : { id: payload?.id, ok: false, error: result.error },
+          frameIdOf(message),
+        );
+      });
+    };
+
     const stopList = shellui.addMessageListener(MARKETPLACE_LIST, onList);
+    const stopPin = shellui.addMessageListener(MARKETPLACE_PIN, onPin);
     const stopInstall = shellui.addMessageListener(MARKETPLACE_INSTALL, onInstall);
     const stopUninstall = shellui.addMessageListener(MARKETPLACE_UNINSTALL, onUninstall);
     return () => {
       stopList();
       stopInstall();
       stopUninstall();
+      stopPin();
     };
-  }, [installFromMarketplace, marketplace, uninstallApp]);
+  }, [installFromMarketplace, marketplace, setAppPinned, uninstallApp]);
+
+  const libraryApps = useMemo<LibraryApp[]>(() => {
+    const pinned = overlay?.pinnedPaths ? new Set(overlay.pinnedPaths) : null;
+    const hidden = new Set(overlay?.hiddenPaths ?? []);
+    const own = new Set((overlay?.installedApps ?? []).map((app) => app.id));
+    return allApps(overlay).map((app) =>
+      own.has(app.id)
+        ? { ...app, source: 'user' as const, pinned: !pinned || pinned.has(app.path) }
+        : { ...app, source: 'company' as const, pinned: !hidden.has(app.path) },
+    );
+  }, [allApps, overlay]);
+  const libraryAppsRef = useRef<LibraryApp[]>([]);
+  libraryAppsRef.current = libraryApps;
 
   const value = useMemo<NavigationContextValue>(
     () => ({
       customizationEnabled: customizationOn,
       installedApps: customizationOn ? (overlay?.installedApps ?? []) : [],
       listInstalledApps: () => overlayRef.current?.installedApps ?? [],
+      libraryApps,
+      setAppPinned,
       uninstallApp,
       setAppCapabilities,
       moveNavigationItem,
@@ -830,12 +990,14 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       defaultNavigation,
       layoutLoadFailed,
       layoutReady,
+      libraryApps,
       moveNavigationItem,
       overlay,
       resetNavigation,
       retryLayoutLoad,
       saveNavigationLayout,
       setAppCapabilities,
+      setAppPinned,
       setNavigationItemHidden,
       syncsAcrossDevices,
       uninstallApp,
