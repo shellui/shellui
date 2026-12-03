@@ -18,6 +18,16 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.9.2] - 2026-12-03
+
+### ✨ Feature
+
+- New navigation item option `canUpdateSettings`. An app that sets it to `true` can change appearance, language and layout only. Other fields stay as they are. Installed marketplace apps never can.
+
+### 🐛 Bug Fixes
+
+- Theme, language and layout changes sent by an embedded app were refused since 0.9.0, because the shell accepted settings updates only from its own Settings pages. Apps that set `canUpdateSettings` work again; apps without it, and installed marketplace apps, stay refused.
+
 ## [0.9.1] - 2026-12-02
 
 ### 🐛 Bug Fixes

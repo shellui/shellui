@@ -1,4 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearInstalledAppRecords,
+  replaceInstalledAppRecords,
+} from '../marketplace/installedAppRegistry';
+import type { InstalledAppRecord } from '../marketplace/overlay';
 import type { ShellUIConfig } from '../config/types';
 import {
   getAiRequestTrustDenial,
@@ -287,5 +292,77 @@ describe('isShellSettingsUpdateSource', () => {
   it('does not accept a lookalike path on another origin', () => {
     const lookalike = frames([['x', 'https://evil.example/__settings']]);
     expect(isShellSettingsUpdateSource(['x'], lookalike, shellOrigin)).toBe(false);
+  });
+});
+
+describe('isShellSettingsUpdateSource with canUpdateSettings', () => {
+  const shellOrigin = 'https://shell.example';
+  const frames = {
+    getAllIframes: () =>
+      (
+        [
+          ['layout', 'https://app.example/#/layout'],
+          ['themes', 'https://app.example/#/themes'],
+          ['languages', 'https://app.example/#/languages'],
+          ['plain', 'https://plain.example/'],
+          ['installed', 'https://store.example/app'],
+        ] as Array<[string, string]>
+      ).map(([uuid, src]) => [uuid, { src } as HTMLIFrameElement] as [string, HTMLIFrameElement]),
+  };
+  const nav = (extra: object = {}) => ({
+    label: 'x',
+    path: 'x',
+    url: 'https://app.example/#/layout',
+    ...extra,
+  });
+  const trustCfg = {
+    navigation: [
+      nav({ canUpdateSettings: true }),
+      nav({ path: 'themes', url: 'https://app.example/#/themes', canUpdateSettings: true }),
+      nav({ path: 'languages', url: 'https://app.example/#/languages', canUpdateSettings: true }),
+      nav({ path: 'plain', url: 'https://plain.example/' }),
+      nav({ path: 'installed', url: 'https://store.example/app', canUpdateSettings: true }),
+    ],
+  } as unknown as ShellUIConfig;
+
+  afterEach(() => clearInstalledAppRecords());
+
+  it('accepts layout, theme and language apps that set the flag', () => {
+    for (const uuid of ['layout', 'themes', 'languages']) {
+      expect(isShellSettingsUpdateSource([uuid], frames, shellOrigin, trustCfg)).toBe(true);
+    }
+  });
+
+  it('refuses an app without the flag, or without trustCfg', () => {
+    expect(isShellSettingsUpdateSource(['plain'], frames, shellOrigin, trustCfg)).toBe(false);
+    expect(isShellSettingsUpdateSource(['layout'], frames, shellOrigin)).toBe(false);
+  });
+
+  it('refuses a nested frame under a trusted app', () => {
+    expect(isShellSettingsUpdateSource(['layout', 'themes'], frames, shellOrigin, trustCfg)).toBe(
+      false,
+    );
+  });
+
+  it('refuses an installed third-party app even when the flag is set', () => {
+    replaceInstalledAppRecords([
+      {
+        url: 'https://store.example/app',
+        origin: 'https://store.example',
+        thirdParty: true,
+        capabilities: [],
+      } as unknown as InstalledAppRecord,
+    ]);
+    expect(isShellSettingsUpdateSource(['installed'], frames, shellOrigin, trustCfg)).toBe(false);
+  });
+
+  it('refuses /#/layout-evil when the item is /#/layout', () => {
+    const evil = {
+      getAllIframes: () =>
+        [['evil', 'https://app.example/#/layout-evil'] as [string, string]].map(
+          ([uuid, src]) => [uuid, { src } as HTMLIFrameElement] as [string, HTMLIFrameElement],
+        ),
+    };
+    expect(isShellSettingsUpdateSource(['evil'], evil, shellOrigin, trustCfg)).toBe(false);
   });
 });

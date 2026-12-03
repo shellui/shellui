@@ -186,6 +186,23 @@ Third-party apps installed from Shellui Marketplace receive theme and language o
 
 Marketplace bridge calls (`shellui.marketplace.*`) are accepted only from the configured `marketplace.url` origin.
 
+## Settings updates from apps
+
+The shell accepts a settings change (theme, language, layout) only from its own Settings and cookie preferences pages, or from a navigation app with `canUpdateSettings: true`. Other frames, nested frames and installed marketplace apps are refused, and the shell logs a warning. Set the flag only on apps you ship:
+
+```json
+{
+  "label": "Themes",
+  "path": "themes",
+  "url": "https://app.example.com/#/themes",
+  "canUpdateSettings": true
+}
+```
+
+A flagged app can change only appearance, language and layout. Cookie consent, developer features, the signed-in user, AI and other fields stay as they are. Settings and cookie preferences pages can still replace the full object.
+
+Trust is bound to the iframe `src` and does not follow in-frame navigation. A site-root or `/#/` URL grants every path and hash on that origin, so set the item URL to the path and hash the app should use.
+
 ## Related docs
 
 - [Authentication](/features/authentication)
