@@ -355,4 +355,14 @@ describe('isShellSettingsUpdateSource with canUpdateSettings', () => {
     ]);
     expect(isShellSettingsUpdateSource(['installed'], frames, shellOrigin, trustCfg)).toBe(false);
   });
+
+  it('refuses /#/layout-evil when the item is /#/layout', () => {
+    const evil = {
+      getAllIframes: () =>
+        [['evil', 'https://app.example/#/layout-evil'] as [string, string]].map(
+          ([uuid, src]) => [uuid, { src } as HTMLIFrameElement] as [string, HTMLIFrameElement],
+        ),
+    };
+    expect(isShellSettingsUpdateSource(['evil'], evil, shellOrigin, trustCfg)).toBe(false);
+  });
 });

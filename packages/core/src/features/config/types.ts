@@ -62,8 +62,8 @@ export interface NavigationItem {
    */
   safeForAuthToken?: boolean;
   /**
-   * Lets this app change shell settings (theme, language, layout) with
-   * `shellui.settings.update`. Off when omitted. Installed marketplace apps never get it.
+   * Lets this app change shell settings (theme, language, layout). Off when
+   * omitted. Installed marketplace apps never get it.
    */
   canUpdateSettings?: boolean;
   /**

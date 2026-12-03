@@ -2,12 +2,23 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { shellui, type ShellUIMessage } from '@shellui/sdk';
+import { shellui, type Settings, type ShellUIMessage } from '@shellui/sdk';
 import { SettingsProvider } from './SettingsProvider';
 import { useSettings } from './SettingsContext';
 
+const { mockConfig } = vi.hoisted(() => ({
+  mockConfig: {
+    navigation: [] as Array<{
+      label: string;
+      path: string;
+      url: string;
+      canUpdateSettings?: boolean;
+    }>,
+  },
+}));
+
 vi.mock('../config/useConfig', () => ({
-  useConfig: () => ({ config: { navigation: [] }, isLoading: false }),
+  useConfig: () => ({ config: mockConfig, isLoading: false }),
 }));
 
 vi.mock('../auth/hooks/useAuth', () => ({
@@ -53,6 +64,7 @@ describe('SettingsProvider settings messages', () => {
   let warn: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    mockConfig.navigation = [];
     vi.stubGlobal('localStorage', memoryStorage());
     listeners = new Map();
     vi.spyOn(shellui, 'addMessageListener').mockImplementation((type, cb) => {
@@ -163,5 +175,77 @@ describe('SettingsProvider settings messages', () => {
     );
     expect(shownUrl()).toBe('');
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('applies theme, language and layout from a flagged app and ignores other fields', async () => {
+    const appUrl = 'https://app.example/#/themes';
+    mockConfig.navigation = [
+      { label: 'Themes', path: 'themes', url: appUrl, canUpdateSettings: true },
+    ];
+    const seeded = {
+      appearance: { name: 'shellui', displayName: 'Shellui', mode: 'light', colorScheme: 'system' },
+      language: { code: 'en' },
+      layout: 'sidebar',
+      cookieConsent: { acceptedHosts: ['sentry.io'], consentedCookieHosts: ['sentry.io'] },
+      developerFeatures: { enabled: false, disableTokenAutoRefresh: false },
+      ai: {
+        enabled: true,
+        defaultModelId: 'local',
+        ollamaEnabled: true,
+        browserEnabled: true,
+        ollamaBaseUrl: 'http://127.0.0.1:11434',
+      },
+      serviceWorker: { enabled: false },
+    };
+    localStorage.setItem('shellui:settings', JSON.stringify(seeded));
+    frames([['themes', appUrl]]);
+    await renderProvider();
+
+    const listener = listeners.get('SHELLUI_SETTINGS_UPDATED');
+    expect(listener).toBeTypeOf('function');
+    act(() => {
+      listener?.({
+        type: 'SHELLUI_SETTINGS_UPDATED',
+        from: ['themes'],
+        payload: {
+          settings: {
+            appearance: {
+              name: 'kodama-grove',
+              displayName: 'Kodama Grove',
+              mode: 'dark',
+              colorScheme: 'dark',
+            },
+            language: { code: 'fr' },
+            layout: 'windows',
+            cookieConsent: {
+              acceptedHosts: ['evil.example'],
+              consentedCookieHosts: ['evil.example'],
+            },
+            developerFeatures: { enabled: true, disableTokenAutoRefresh: true },
+            user: { email: 'attacker@evil.example' },
+            ai: {
+              enabled: false,
+              defaultModelId: 'evil',
+              ollamaEnabled: false,
+              browserEnabled: false,
+              ollamaBaseUrl: 'http://evil.example:11434',
+            },
+            serviceWorker: { enabled: true },
+          } as Settings,
+        },
+      } as ShellUIMessage);
+    });
+
+    const after = JSON.parse(localStorage.getItem('shellui:settings') ?? '{}');
+    expect(after.appearance?.name).toBe('kodama-grove');
+    expect(after.language?.code).toBe('fr');
+    expect(after.layout).toBe('windows');
+    expect(after.cookieConsent).toEqual(seeded.cookieConsent);
+    expect(after.developerFeatures).toEqual(seeded.developerFeatures);
+    expect(after.user).toBeNull();
+    expect(after.ai).toEqual(seeded.ai);
+    expect(after.serviceWorker).toEqual(seeded.serviceWorker);
+    expect(shownUrl()).toBe('http://127.0.0.1:11434');
+    expect(warn).not.toHaveBeenCalled();
   });
 });

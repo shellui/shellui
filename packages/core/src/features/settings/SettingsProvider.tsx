@@ -62,7 +62,7 @@ import {
 } from './utils';
 import { unregisterServiceWorker } from '../../service-worker/register';
 import { refreshFrameAccessTokenIfNeeded } from '../auth/utils/frameSessionRefresher';
-import { isShellOwnedFrameMessage, isShellSettingsUpdateSource } from '../security/trustedFrames';
+import { getSettingsUpdateSource, isShellOwnedFrameMessage } from '../security/trustedFrames';
 
 const logger = getLogger('shellcore');
 
@@ -76,6 +76,19 @@ const stripSensitiveUserFields = (settings: Settings): Settings => {
     accessToken: null,
   };
 };
+
+const APP_SETTINGS_KEYS = ['appearance', 'language', 'layout'] as const;
+
+/** Keep current settings and apply only theme, language and layout from a flagged app. */
+function mergeAppSettingsUpdate(current: Settings, incoming: Settings): Settings {
+  const next = { ...current };
+  for (const key of APP_SETTINGS_KEYS) {
+    if (incoming[key] !== undefined) {
+      next[key] = incoming[key] as Settings[typeof key];
+    }
+  }
+  return next;
+}
 
 const defaultAppearance: Appearance = {
   name: defaultTheme.name,
@@ -546,20 +559,28 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       'SHELLUI_SETTINGS_UPDATED',
       (message: ShellUIMessage) => {
         // Only the shell's Settings (and cookie preferences) pages and apps with
-        // `canUpdateSettings` may change settings.
-        if (
-          !settingsMessageFromShell(message, (from, frames, origin) =>
-            isShellSettingsUpdateSource(from, frames, origin, config),
-          )
-        )
+        // `canUpdateSettings` may change settings. Flagged apps may change only
+        // appearance, language and layout; Settings pages may replace the rest.
+        const updateSource = getSettingsUpdateSource(
+          (message.from ?? []).filter(Boolean),
+          shellui.frameRegistry,
+          window.location.origin,
+          config,
+        );
+        if (updateSource === null) {
+          settingsMessageFromShell(message, () => false);
           return;
+        }
         const payload = message.payload as { settings: Settings };
         const newSettings = payload.settings;
         if (newSettings) {
           const shouldStripSensitiveFields = window.parent === window;
-          const nextSettings = shouldStripSensitiveFields
-            ? stripSensitiveUserFields(newSettings)
-            : newSettings;
+          const nextSettings =
+            updateSource === 'app'
+              ? mergeAppSettingsUpdate(settingsRef.current ?? defaultSettings, newSettings)
+              : shouldStripSensitiveFields
+                ? stripSensitiveUserFields(newSettings)
+                : newSettings;
           // Update localStorage with new settings value
           settingsRef.current = nextSettings;
           setSettings(nextSettings);

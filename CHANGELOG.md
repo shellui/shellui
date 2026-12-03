@@ -22,7 +22,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### ✨ Feature
 
-- New navigation item option `canUpdateSettings`. An app that sets it to `true` can change shell settings (theme, language, layout). Installed marketplace apps never can.
+- New navigation item option `canUpdateSettings`. An app that sets it to `true` can change appearance, language and layout only. Other fields stay as they are. Installed marketplace apps never can.
 
 ### 🐛 Bug Fixes
 
