@@ -1,7 +1,7 @@
 import { CUSTOM_KEY_PREFIX, GROUP_KEY_PREFIX, OVERLAY_LIMITS } from '@shellui/sdk';
 import type { NavigationGroup } from '../config/types';
 import { resolveLocalizedString } from '../layouts/utils';
-import type { NavigationEntry } from './mergeNavigation';
+import { isFixedEntry, type NavigationEntry } from './mergeNavigation';
 
 /**
  * The navigation editor's model: what the sidebar shows, as a list of top-level items and
@@ -28,11 +28,6 @@ export interface LayoutFields {
 }
 
 export type MoveTarget = { section: string | null; index: number };
-
-/** Entries the person cannot rearrange: locked items and sections pinned to the sidebar end. */
-export function isFixedEntry(entry: NavigationEntry): boolean {
-  return 'items' in entry ? entry.position === 'end' : entry.locked === true;
-}
 
 export function isCustomSection(key: string): boolean {
   return key.startsWith(CUSTOM_KEY_PREFIX);
@@ -249,13 +244,43 @@ export function nextSectionId(layout: NavigationLayout): string {
   }
 }
 
-export function layoutToFields(layout: NavigationLayout): LayoutFields {
+function sameBlock(a: LayoutBlock | undefined, b: LayoutBlock): boolean {
+  return (
+    a?.kind === 'section' &&
+    b.kind === 'section' &&
+    a.title === b.title &&
+    a.items.length === b.items.length &&
+    a.items.every((path, index) => path === b.items[index])
+  );
+}
+
+/**
+ * The overlay fields a layout writes. Pass the layout the config alone gives (`baseline`) and
+ * only the sections the person created or changed are written, so a later change to an
+ * untouched config section still reaches them. A path is written in one section only.
+ */
+export function layoutToFields(
+  layout: NavigationLayout,
+  baseline?: NavigationLayout,
+): LayoutFields {
+  const original = new Map(
+    (baseline?.blocks ?? []).flatMap((block) =>
+      block.kind === 'section' ? [[block.key, block] as const] : [],
+    ),
+  );
+  const seen = new Set<string>();
+  const sections = layout.blocks.flatMap((block) => {
+    if (block.kind !== 'section') return [];
+    const paths = block.items.filter((path) => !seen.has(path) && seen.add(path));
+    const section = { id: block.key, title: block.title, paths };
+    const untouched =
+      baseline && !isCustomSection(block.key) && sameBlock(original.get(block.key), block);
+    return untouched ? [] : [section];
+  });
   return {
     order: layout.blocks.map(blockId),
     titles: layout.titles,
-    sections: layout.blocks.flatMap((block) =>
-      block.kind === 'section' ? [{ id: block.key, title: block.title, paths: block.items }] : [],
-    ),
+    sections,
     deletedSectionIds: layout.deleted,
   };
 }

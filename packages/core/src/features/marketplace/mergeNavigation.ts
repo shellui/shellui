@@ -15,6 +15,11 @@ export function createMarketplaceNavigationItem(url: string): NavigationItem {
 
 export type NavigationEntry = NavigationItem | NavigationGroup;
 
+/** Entries the person cannot move: locked items and sections pinned to the end of the sidebar. */
+export function isFixedEntry(entry: NavigationEntry): boolean {
+  return isGroup(entry) ? entry.position === 'end' : entry.locked === true;
+}
+
 function isGroup(entry: NavigationEntry): entry is NavigationGroup {
   return 'items' in entry && Array.isArray(entry.items);
 }
@@ -65,12 +70,18 @@ function rankOf(entry: NavigationEntry, order: ReadonlyMap<string, number>): num
   return Math.min(...ranks);
 }
 
+/** Sort by `order`. Fixed entries ignore it and keep the place the config gave them. */
 function sortEntries(entries: NavigationEntry[], order: readonly string[]): NavigationEntry[] {
   const index = new Map(order.map((path, position) => [path, position]));
-  return entries
+  const sorted = entries
+    .filter((entry) => !isFixedEntry(entry))
     .map((entry, original) => ({ entry, original, rank: rankOf(entry, index) }))
     .sort((a, b) => a.rank - b.rank || a.original - b.original)
     .map((row) => row.entry);
+  entries.forEach((entry, position) => {
+    if (isFixedEntry(entry)) sorted.splice(position, 0, entry);
+  });
+  return sorted;
 }
 
 /** The nav label of an installed app always says it is third-party, so a name cannot pass as the shell. */
@@ -88,23 +99,44 @@ function applySections(
   entries: NavigationEntry[],
   overlay: NavigationOverlay | null | undefined,
 ): void {
-  const sections = overlay?.sections ?? [];
-  const deleted = new Set(overlay?.deletedSectionIds ?? []);
-  if (sections.length === 0 && deleted.size === 0) return;
+  if (!overlay?.sections?.length && !overlay?.deletedSectionIds?.length) return;
   const byPath = new Map<string, NavigationItem>();
+  const fixedPaths = new Set<string>();
+  const fixedKeys = new Set<string>();
   for (const entry of entries) {
-    if (isGroup(entry)) entry.items.forEach((item) => byPath.set(item.path, item));
-    else byPath.set(entry.path, entry);
+    if (isGroup(entry)) {
+      if (isFixedEntry(entry)) fixedKeys.add(entry.key as string);
+      for (const item of entry.items) {
+        byPath.set(item.path, item);
+        if (isFixedEntry(entry) || item.locked) fixedPaths.add(item.path);
+      }
+    } else {
+      byPath.set(entry.path, entry);
+      if (entry.locked) fixedPaths.add(entry.path);
+    }
   }
-  const listed = new Set(sections.flatMap((section) => section.paths));
+  // A crafted layout cannot touch fixed entries. A path belongs to the first section that lists it.
+  const seen = new Set<string>();
+  const sections = (overlay.sections ?? [])
+    .filter((section) => !fixedKeys.has(section.id))
+    .map((section) => ({
+      ...section,
+      paths: section.paths.filter((path) => {
+        if (fixedPaths.has(path) || seen.has(path)) return false;
+        seen.add(path);
+        return true;
+      }),
+    }));
+  const deleted = new Set((overlay.deletedSectionIds ?? []).filter((id) => !fixedKeys.has(id)));
   const listedIds = new Set(sections.map((section) => section.id));
   const result: NavigationEntry[] = [];
   for (const entry of entries) {
+    if (isFixedEntry(entry)) continue;
     if (!isGroup(entry)) {
-      if (!listed.has(entry.path)) result.push(entry);
+      if (!seen.has(entry.path)) result.push(entry);
       continue;
     }
-    const leftovers = entry.items.filter((item) => !listed.has(item.path));
+    const leftovers = entry.items.filter((item) => !seen.has(item.path));
     // A listed or removed section gives up its items to the top level.
     if (listedIds.has(entry.key as string) || deleted.has(entry.key as string)) {
       result.push(...leftovers);
@@ -113,9 +145,9 @@ function applySections(
     }
   }
   for (const section of sections) {
+    // A group:* id that matches no config section is shown as a section of its own, so its items
+    // never vanish.
     const source = entries.find((entry) => isGroup(entry) && entry.key === section.id);
-    // A config section that no longer exists has nothing to arrange.
-    if (!source && section.id.startsWith(GROUP_KEY_PREFIX)) continue;
     result.push({
       ...(source as NavigationGroup | undefined),
       key: section.id,
@@ -123,6 +155,10 @@ function applySections(
       items: section.paths.flatMap((path) => byPath.get(path) ?? []),
     });
   }
+  // Fixed entries keep the place the config gave them.
+  entries.forEach((entry, position) => {
+    if (isFixedEntry(entry)) result.splice(position, 0, entry);
+  });
   entries.splice(0, entries.length, ...result);
 }
 

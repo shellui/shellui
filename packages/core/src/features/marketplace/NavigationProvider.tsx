@@ -95,6 +95,8 @@ export interface NavigationContextValue {
   saveNavigationLayout: (
     fields: LayoutFields,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** The navigation the config gives, with no layout applied. The editor compares against it. */
+  defaultNavigation: NavigationEntry[];
   /** Custom item titles by path, and the config sections the person removed. */
   navigationTitles: Record<string, string>;
   deletedSectionIds: string[];
@@ -193,6 +195,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     [base, customizationOn, marketplace],
   );
   const mergedNavigation = useMemo(() => mergeFor(overlay), [mergeFor, overlay]);
+  const defaultNavigation = useMemo(() => mergeFor(null), [mergeFor]);
 
   /**
    * The only writer of the installed-app registry and the message policy. It runs when the
@@ -812,6 +815,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       moveNavigationItem,
       setNavigationItemHidden,
       saveNavigationLayout,
+      defaultNavigation,
       navigationTitles: overlay?.titles ?? NO_TITLES,
       deletedSectionIds: overlay?.deletedSectionIds ?? NO_IDS,
       resetNavigation,
@@ -823,6 +827,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     }),
     [
       customizationOn,
+      defaultNavigation,
       layoutLoadFailed,
       layoutReady,
       moveNavigationItem,

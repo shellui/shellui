@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 
@@ -28,9 +28,14 @@ export function EditableTitle({
 }: EditableTitleProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cancelled = useRef(false);
   const shown = draft ?? value;
 
   const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
     const text = (draft ?? value).replace(/\s+/g, ' ').trim();
     const problem = text && text !== value ? (validate?.(text) ?? null) : null;
     setError(problem);
@@ -53,10 +58,14 @@ export function EditableTitle({
           aria-invalid={error ? true : undefined}
           className="h-8 min-w-0 flex-1"
           onChange={(event) => setDraft(event.target.value)}
+          onFocus={() => {
+            cancelled.current = false;
+          }}
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {
+              cancelled.current = true;
               setDraft(null);
               setError(null);
               event.currentTarget.blur();

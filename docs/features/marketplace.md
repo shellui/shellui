@@ -54,7 +54,9 @@ The overlay is version `1` and stores one layout per person and company:
 - `deletedSectionIds`: shell config sections the person removed (optional)
 - `updatedAt`
 
-A section id is `group:<slug>`, from the English title of a section in your config, or `custom:<id>` for one the person created. `order` may hold section ids next to paths, so sections and loose items sort together. An overlay without the optional fields works as before. The same schema, `packages/sdk/schemas/navigation-overlay.v1.json`, ships in identity-service. Sections pinned to the end of the sidebar and `locked` items are not rearranged.
+A section id is `group:<slug>`, from the English title of a section in your config, or `custom:<id>` for one the person created. `order` may hold section ids next to paths, so sections and loose items sort together. An overlay without the optional fields works as before. The same schema, `packages/sdk/schemas/navigation-overlay.v1.json`, ships in identity-service. The editor writes only the sections the person created or changed, so a later change to an untouched config section still reaches them. A path belongs to at most one section: when a stored layout lists it twice, the first section wins. A section whose `group:` id matches no config section is shown as a section of its own, so its items stay visible. Locked items and sections with `position: "end"` are never moved: the merge ignores any section, `deletedSectionIds` entry or `order` that targets them.
+
+**Upgrading.** The optional fields are dropped by a shell older than this release. If someone opens the same account on an older shell and changes their navigation there, that save removes `titles`, `sections` and `deletedSectionIds`. Update every shell that shares an account before people edit their layout.
 
 Items with `locked: true` stay visible. People cannot hide or remove them.
 

@@ -24,11 +24,11 @@ import { Switch } from '../../../../components/ui/switch';
 import { useConfig } from '../../../config/useConfig';
 import type { NavigationItem } from '../../../config/types';
 import { flattenNavigationItems, resolveLocalizedString } from '../../../layouts/utils';
+import { isFixedEntry } from '../../../marketplace/mergeNavigation';
 import { useNavigation } from '../../../marketplace/NavigationProvider';
 import {
   addSection,
   blockId,
-  isFixedEntry,
   layoutFromNavigation,
   layoutToFields,
   moveItem,
@@ -49,10 +49,6 @@ const UNDO_DEPTH = 10;
 const SHELL_LABELS = ['settings', 'admin', 'login', 'marketplace'];
 
 type Section = Extract<LayoutBlock, { kind: 'section' }>;
-
-function serialize(layout: NavigationLayout): string {
-  return JSON.stringify(layoutToFields(layout));
-}
 
 /**
  * Settings, Navigation. The editor keeps no copy of the structure: it reads the merged
@@ -77,6 +73,14 @@ export function CustomizeNavigation() {
   const layout = useMemo(
     () => layoutFromNavigation(navigation, nav.navigationTitles, nav.deletedSectionIds, lang),
     [navigation, nav.navigationTitles, nav.deletedSectionIds, lang],
+  );
+  const baseline = useMemo(
+    () => layoutFromNavigation(nav.defaultNavigation, {}, [], lang),
+    [nav.defaultNavigation, lang],
+  );
+  const serialize = useCallback(
+    (value: NavigationLayout) => JSON.stringify(layoutToFields(value, baseline)),
+    [baseline],
   );
   const fixed = useMemo(
     () => flattenNavigationItems(navigation.filter(isFixedEntry)),
@@ -103,10 +107,10 @@ export function CustomizeNavigation() {
   const save = useCallback(
     async (next: NavigationLayout) => {
       setStatus('saving');
-      const result = await nav.saveNavigationLayout(layoutToFields(next));
+      const result = await nav.saveNavigationLayout(layoutToFields(next, baseline));
       setStatus(result.ok ? 'saved' : 'failed');
     },
-    [nav],
+    [baseline, nav],
   );
 
   /** Apply one change: remember the layout for undo, then save. */
@@ -116,7 +120,7 @@ export function CustomizeNavigation() {
       history.current = [...history.current.slice(-(UNDO_DEPTH - 1)), layout];
       void save(next);
     },
-    [layout, save],
+    [layout, save, serialize],
   );
 
   const undo = useCallback(() => {

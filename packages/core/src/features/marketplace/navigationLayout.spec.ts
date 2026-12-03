@@ -169,8 +169,10 @@ describe('navigation layout reducer', () => {
     ) as NavigationGroup;
     expect(main.title).toBe('Primary');
     expect(main.items[0].label).toBe('Alpha');
-    // The footer section is untouched and still last.
-    expect((last(merged) as NavigationGroup).position).toBe('end');
+    // The footer section is untouched and still pinned to the end of the sidebar.
+    const footer = merged.find((entry) => 'key' in entry && entry.key === 'group:footer');
+    expect((footer as NavigationGroup).items.map((i) => i.path)).toEqual(['docs']);
+    expect((footer as NavigationGroup).position).toBe('end');
   });
 
   it('shows a removed config section as top-level items after a merge', () => {

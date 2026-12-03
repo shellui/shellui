@@ -50,7 +50,8 @@ describe('mergeNavigationOverlay', () => {
       createMarketplaceNavigationItem('https://marketplace.shellui.com'),
     );
     const paths = merged.map((entry) => ('path' in entry ? entry.path : ''));
-    expect(paths).toEqual(['notes', 'home', 'docs', 'marketplace']);
+    // Locked items ignore `order` and keep the place the config gave them.
+    expect(paths).toEqual(['notes', 'home', 'marketplace', 'docs']);
     const homeItem = merged.find(
       (entry) => 'path' in entry && entry.path === 'home',
     ) as NavigationItem;

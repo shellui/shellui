@@ -45,6 +45,9 @@ page.config = {
   },
 } as unknown as ShellUIConfig;
 
+const localStorageKey = () =>
+  Object.keys(localStorage).find((key) => key.includes('navigation')) as string;
+
 let root: Root;
 let sidebar: (NavigationItem | NavigationGroup)[] = [];
 
@@ -103,6 +106,33 @@ describe('CustomizeNavigation', () => {
       (entry) => 'path' in entry && entry.path === 'home',
     ) as NavigationItem;
     expect(home.label).toBe('Start page');
+  });
+
+  it('cancels a rename on Escape, without saving it', async () => {
+    const input = document.querySelector('input[aria-label*="Home"]') as HTMLInputElement;
+    await act(async () => {
+      input.focus();
+      typeInto(input, 'Typed then cancelled');
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    await tick();
+    const home = sidebar.find(
+      (entry) => 'path' in entry && entry.path === 'home',
+    ) as NavigationItem;
+    expect(home.label).toBe('Home');
+    expect(input.value).toBe('Home');
+  });
+
+  it('writes only the section it created, not the config sections', async () => {
+    const add = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Add section',
+    ) as HTMLButtonElement;
+    await act(async () => add.click());
+    await tick();
+    const saved = JSON.parse(localStorage.getItem(localStorageKey()) ?? '{}');
+    expect(saved.sections.map((s: { id: string }) => s.id)).toEqual(['custom:section-1']);
   });
 
   it('refuses a name the shell reserves', async () => {
