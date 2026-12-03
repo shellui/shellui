@@ -169,24 +169,45 @@ export function isShellOwnedFrameMessage(
 }
 
 /**
- * Whether a settings update came from the shell window itself or directly from one of the
- * shell's own settings pages: Settings, or the cookie preferences page that edits consent.
- * Any other frame is refused, including other shell pages, installed apps, and relayed messages.
+ * Who may change shell settings: the shell itself and its Settings or cookie
+ * preferences pages (`shell`), or a configured nav app with `canUpdateSettings`
+ * (`app`). Any other frame is refused, including installed third-party apps
+ * and relayed messages. `app` sources may change only appearance, language
+ * and layout; `shell` sources may replace the full object.
  */
+export type SettingsUpdateSourceKind = 'shell' | 'app';
+
+export function getSettingsUpdateSource(
+  from: string[] | undefined,
+  frameRegistry: FrameRegistryLike,
+  shellOrigin: string,
+  config?: ShellUIConfig,
+): SettingsUpdateSourceKind | null {
+  const hops = (from ?? []).filter(Boolean);
+  if (hops.length === 0) return 'shell';
+  if (hops.length !== 1) return null;
+  const frameSrc = resolveRegisteredFrameSrc(hops, frameRegistry);
+  if (!frameSrc) return null;
+  if (
+    isShellSettingsFrameSrc(frameSrc, shellOrigin, urls.settings) ||
+    isShellSettingsFrameSrc(frameSrc, shellOrigin, urls.cookiePreferences)
+  ) {
+    return 'shell';
+  }
+  if (isThirdPartyFrameSrc(frameSrc)) return null;
+  const allowed = flattenNavigationItems(config?.navigation ?? []).some(
+    (item) => item.canUpdateSettings === true && isFrameForAppUrl(frameSrc, item.url),
+  );
+  return allowed ? 'app' : null;
+}
+
 export function isShellSettingsUpdateSource(
   from: string[] | undefined,
   frameRegistry: FrameRegistryLike,
   shellOrigin: string,
+  config?: ShellUIConfig,
 ): boolean {
-  const hops = (from ?? []).filter(Boolean);
-  if (hops.length === 0) return true;
-  if (hops.length !== 1) return false;
-  const frameSrc = resolveRegisteredFrameSrc(hops, frameRegistry);
-  if (!frameSrc) return false;
-  return (
-    isShellSettingsFrameSrc(frameSrc, shellOrigin, urls.settings) ||
-    isShellSettingsFrameSrc(frameSrc, shellOrigin, urls.cookiePreferences)
-  );
+  return getSettingsUpdateSource(from, frameRegistry, shellOrigin, config) !== null;
 }
 
 export type StorageTrustDenial = { message: string; status: 403 };

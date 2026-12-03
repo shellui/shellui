@@ -275,6 +275,10 @@
           "type": "boolean",
           "description": "Trust control for auth token sharing to iframe apps.\n- undefined/false: untrusted (default), access token is not shared\n- true: trusted, access token can be shared (opt-in)"
         },
+        "canUpdateSettings": {
+          "type": "boolean",
+          "description": "Lets this app change shell settings (theme, language, layout). Off when omitted. Installed marketplace apps never get it."
+        },
         "backend": {
           "$ref": "#/definitions/AppBackendConfig",
           "description": "Identity server for this embedded app when it is not the shell `backend`. The shell keeps a separate session and sends this URL plus that session's access token. Omit to use the shell backend and token. The shell token is never sent when this server differs."
