@@ -28,6 +28,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### 🐛 Bug Fixes
 
+- `shellui build` creates `marketplace/index.html` when `marketplace` is configured, so a direct link to the Marketplace on a static host is a 200 and not the host's 404 page.
 - The sidebar selects only the current route. Home no longer stays selected while Marketplace or another bottom item is open.
 - Add section scrolls the new section into view and focuses its title.
 

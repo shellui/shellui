@@ -81,4 +81,11 @@ describe('getMaterializedRoutePaths', () => {
     });
     expect(paths).toContain('custom-admin');
   });
+
+  test('includes marketplace when the config turns it on, so a direct link is not a 404', () => {
+    expect(getMaterializedRoutePaths([], corePackagePath, {})).not.toContain('marketplace');
+    expect(
+      getMaterializedRoutePaths([], corePackagePath, { marketplace: { url: 'https://m.example' } }),
+    ).toContain('marketplace');
+  });
 });
