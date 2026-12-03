@@ -49,7 +49,14 @@ The overlay is version `1` and stores one layout per person and company:
 - `installedApps`: apps added at runtime
 - `order`: navigation paths
 - `hiddenPaths`: paths hidden by the person
+- `titles`: custom item titles by path, up to 40 characters (optional)
+- `sections`: sections the person arranged or created, each with an `id`, a `title` of up to 32 characters, and its member `paths` in order. At most 12. A listed section is the whole truth for its members (optional)
+- `deletedSectionIds`: shell config sections the person removed (optional)
 - `updatedAt`
+
+A section id is `group:<slug>`, from the English title of a section in your config, or `custom:<id>` for one the person created. `order` may hold section ids next to paths, so sections and loose items sort together. An overlay without the optional fields works as before. The same schema, `packages/sdk/schemas/navigation-overlay.v1.json`, ships in identity-service. The editor writes only the sections the person created or changed, so a later change to an untouched config section still reaches them. A path belongs to at most one section: when a stored layout lists it twice, the first section wins. A section whose `group:` id matches no config section is shown as a section of its own, so its items stay visible. Locked items and sections with `position: "end"` are never moved: the merge ignores any section, `deletedSectionIds` entry or `order` that targets them.
+
+**Upgrading.** The optional fields are dropped by a shell older than this release. If someone opens the same account on an older shell and changes their navigation there, that save removes `titles`, `sections` and `deletedSectionIds`. Update every shell that shares an account before people edit their layout.
 
 Items with `locked: true` stay visible. People cannot hide or remove them.
 
@@ -81,11 +88,16 @@ Third-party iframes use `referrerPolicy="no-referrer"`, a sandbox of `allow-same
 
 When `navigationCustomization.enabled` is true, Settings includes **Navigation**. From there a person can:
 
-- Move items up or down (buttons, keyboard focus, locked items included)
+- Drag items by their handle to reorder them or move them between sections. Keyboard users press Space on the handle and use the arrow keys, or use the row menu: **Move up**, **Move down**, **Move to** a section
+- Rename items and sections in place. Enter or leaving the field saves, Escape cancels, and clearing an item title restores the default. A third-party app keeps its "(third-party)" mark after a rename, and a title cannot match a shell label such as Settings
+- Add, rename, reorder and delete sections. Deleting a section moves its items out of it and uninstalls nothing
+- Undo the last changes (up to 10) with **Undo** or Ctrl/Cmd+Z
 - Hide or show unlocked items. `locked: true` stays visible and shows a locked state
 - Uninstall an app that was installed from Shellui Marketplace
 - Turn `ui`, `navigate`, `storage`, and `ai` off for a third-party app without uninstalling it. The change applies on the next message from that frame
 - Reset navigation to the build-time `shellui.config.json` list
+
+Changes save as you make them, and the sidebar updates at once with no page refresh. Settings runs in its own frame, so the shell tells its other documents (the sidebar frame and other tabs of the same origin) through a `BroadcastChannel` named `shellui:navigation-overlay`. The message carries no layout. Each receiver reads the saved layout again through its own storage and validates it.
 
 ## shellui add
 

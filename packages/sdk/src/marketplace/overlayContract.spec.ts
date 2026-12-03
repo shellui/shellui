@@ -32,6 +32,56 @@ describe('navigation overlay contract (shared with identity-service)', () => {
     expect(result.overlay.installedApps[0]).toEqual(example.installedApps[0]);
     expect(result.overlay.order).toEqual(example.order);
     expect(result.overlay.hiddenPaths).toEqual(example.hiddenPaths);
+    expect(result.overlay.titles).toEqual(example.titles);
+    expect(result.overlay.sections).toEqual(example.sections);
+    expect(result.overlay.deletedSectionIds).toEqual(example.deletedSectionIds);
+  });
+
+  it('matches the schema limits for titles, sections and deleted sections', () => {
+    expect(schema.properties.titles.maxProperties).toBe(OVERLAY_LIMITS.maxTitles);
+    expect(schema.properties.titles.additionalProperties.maxLength).toBe(
+      OVERLAY_LIMITS.maxTitleLength,
+    );
+    expect(schema.properties.sections.maxItems).toBe(OVERLAY_LIMITS.maxSections);
+    expect(schema.$defs.section.properties.title.maxLength).toBe(
+      OVERLAY_LIMITS.maxSectionTitleLength,
+    );
+    expect(schema.$defs.section.properties.paths.maxItems).toBe(OVERLAY_LIMITS.maxSectionPaths);
+    expect(schema.properties.deletedSectionIds.maxItems).toBe(OVERLAY_LIMITS.maxDeletedSections);
+  });
+
+  it('refuses bad titles, sections and deleted sections when strict, and drops them otherwise', () => {
+    const section = { id: 'custom:x', title: 'X', paths: [] };
+    const bad: Record<string, unknown>[] = [
+      { titles: { notes: 'x'.repeat(41) } },
+      { titles: { notes: ' padded ' } },
+      { titles: { notes: 'a\u202eb' } },
+      { sections: [{ ...section, title: 'x'.repeat(33) }] },
+      { sections: [{ ...section, id: 'work' }] },
+      { sections: [{ ...section, extra: 1 }] },
+      { sections: [section, section] },
+      { sections: Array.from({ length: 13 }, (_, i) => ({ ...section, id: `custom:s${i}` })) },
+      { deletedSectionIds: ['custom:x'] },
+    ];
+    for (const patch of bad) {
+      const doc = { ...clone(example), ...patch };
+      expect(validateNavigationOverlay(doc, context, { strict: true }).ok).toBe(false);
+    }
+    const lenient = validateNavigationOverlay(
+      { ...clone(example), titles: { notes: 'x'.repeat(41), other: 'Ok' }, sections: [section, 7] },
+      context,
+    );
+    expect(lenient.ok && lenient.overlay.titles).toEqual({ other: 'Ok' });
+    expect(lenient.ok && lenient.overlay.sections).toEqual([section]);
+  });
+
+  it('omits the optional fields when a document has none', () => {
+    const plain = { ...clone(example) } as Record<string, unknown>;
+    delete plain.titles;
+    delete plain.sections;
+    delete plain.deletedSectionIds;
+    const result = validateNavigationOverlay(plain, context, { strict: true });
+    expect(result.ok && Object.keys(result.overlay)).not.toContain('titles');
   });
 
   it('matches the schema constants', () => {

@@ -74,6 +74,9 @@ export function parseNavigationOverlay(
 export function overlayHasContent(overlay: NavigationOverlay | null | undefined): boolean {
   if (!overlay) return false;
   return (
-    overlay.installedApps.length > 0 || overlay.order.length > 0 || overlay.hiddenPaths.length > 0
+    overlay.installedApps.length > 0 ||
+    overlay.order.length > 0 ||
+    overlay.hiddenPaths.length > 0 ||
+    Boolean(overlay.titles || overlay.sections?.length || overlay.deletedSectionIds?.length)
   );
 }
