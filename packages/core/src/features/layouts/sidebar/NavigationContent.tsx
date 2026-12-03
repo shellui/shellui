@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { useMemo, type ReactNode } from 'react';
+import { useContext, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shellui } from '@shellui/sdk';
 import type { NavigationItem, NavigationGroup } from '../../config/types';
@@ -10,10 +10,13 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuAction,
 } from '../../../components/ui/sidebar';
+import { AppBarTooltip } from '../../../components/ui/tooltip';
+import { NavigationContext, type LibraryApp } from '../../marketplace/NavigationProvider';
 import { getActivePathPrefix, getNavPathPrefix, flattenNavigationItems } from '../utils';
 import { getExternalFaviconUrl } from './sidebarUtils';
-import { ExternalLinkIcon, NavIcon } from './SidebarIcons';
+import { ExternalLinkIcon, NavIcon, PinOffIcon } from './SidebarIcons';
 
 const isGroup = (item: NavigationItem | NavigationGroup): item is NavigationGroup => {
   return 'title' in item && 'items' in item;
@@ -37,6 +40,32 @@ export function NavigationContent({
   ): string => {
     if (typeof value === 'string') return value;
     return value[lang] || value.en || value.fr || Object.values(value)[0] || '';
+  };
+
+  const marketplace = useContext(NavigationContext);
+  const pinnedApps = useMemo(
+    () =>
+      new Map<string, LibraryApp>(
+        (marketplace?.libraryApps ?? []).filter((app) => app.pinned).map((app) => [app.path, app]),
+      ),
+    [marketplace?.libraryApps],
+  );
+
+  const unpin = (app: LibraryApp) => {
+    const setPinned = marketplace?.setAppPinned;
+    if (!setPinned) return;
+    void setPinned(app.id, false).then((result) => {
+      if (!result.ok) return;
+      shellui.toast({
+        title: t('marketplace.unpinned', { name: app.name }),
+        action: {
+          label: t('marketplace.undo'),
+          onClick: () => {
+            void setPinned(app.id, true);
+          },
+        },
+      });
+    });
   };
 
   const flatItems = useMemo(() => flattenNavigationItems(navigation), [navigation]);
@@ -129,16 +158,33 @@ export function NavigationContent({
           {content}
         </Link>
       );
+    const pinnedApp = pinnedApps.get(navItem.path);
     return (
-      <SidebarMenuButton
-        asChild
-        isActive={isActive}
-        aria-current={isActive ? 'page' : undefined}
-        tooltip={itemLabel}
-        className="shellui-nav-row w-full"
-      >
-        {linkOrTrigger}
-      </SidebarMenuButton>
+      <>
+        <SidebarMenuButton
+          asChild
+          isActive={isActive}
+          aria-current={isActive ? 'page' : undefined}
+          tooltip={itemLabel}
+          className="shellui-nav-row w-full"
+        >
+          {linkOrTrigger}
+        </SidebarMenuButton>
+        {pinnedApp ? (
+          <AppBarTooltip
+            label={t('marketplace.unpin')}
+            side="top"
+          >
+            <SidebarMenuAction
+              showOnHover
+              aria-label={t('marketplace.unpinApp', { name: pinnedApp.name })}
+              onClick={() => unpin(pinnedApp)}
+            >
+              <PinOffIcon />
+            </SidebarMenuAction>
+          </AppBarTooltip>
+        ) : null}
+      </>
     );
   };
 

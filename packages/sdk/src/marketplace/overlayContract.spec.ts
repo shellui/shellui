@@ -32,12 +32,80 @@ describe('navigation overlay contract (shared with identity-service)', () => {
     expect(result.overlay.installedApps[0]).toEqual(example.installedApps[0]);
     expect(result.overlay.order).toEqual(example.order);
     expect(result.overlay.hiddenPaths).toEqual(example.hiddenPaths);
+    expect(result.overlay.titles).toEqual(example.titles);
+    expect(result.overlay.sections).toEqual(example.sections);
+    expect(result.overlay.deletedSectionIds).toEqual(example.deletedSectionIds);
+  });
+
+  it('matches the schema limits for titles, sections and deleted sections', () => {
+    expect(schema.properties.titles.maxProperties).toBe(OVERLAY_LIMITS.maxTitles);
+    expect(schema.properties.titles.additionalProperties.maxLength).toBe(
+      OVERLAY_LIMITS.maxTitleLength,
+    );
+    expect(schema.properties.sections.maxItems).toBe(OVERLAY_LIMITS.maxSections);
+    expect(schema.$defs.section.properties.title.maxLength).toBe(
+      OVERLAY_LIMITS.maxSectionTitleLength,
+    );
+    expect(schema.$defs.section.properties.paths.maxItems).toBe(OVERLAY_LIMITS.maxSectionPaths);
+    expect(schema.properties.deletedSectionIds.maxItems).toBe(OVERLAY_LIMITS.maxDeletedSections);
+  });
+
+  it('refuses bad titles, sections and deleted sections when strict, and drops them otherwise', () => {
+    const section = { id: 'custom:x', title: 'X', paths: [] };
+    const bad: Record<string, unknown>[] = [
+      { titles: { notes: 'x'.repeat(41) } },
+      { titles: { notes: ' padded ' } },
+      { titles: { notes: 'a\u202eb' } },
+      { sections: [{ ...section, title: 'x'.repeat(33) }] },
+      { sections: [{ ...section, id: 'work' }] },
+      { sections: [{ ...section, extra: 1 }] },
+      { sections: [section, section] },
+      { sections: Array.from({ length: 13 }, (_, i) => ({ ...section, id: `custom:s${i}` })) },
+      { deletedSectionIds: ['custom:x'] },
+    ];
+    for (const patch of bad) {
+      const doc = { ...clone(example), ...patch };
+      expect(validateNavigationOverlay(doc, context, { strict: true }).ok).toBe(false);
+    }
+    const lenient = validateNavigationOverlay(
+      { ...clone(example), titles: { notes: 'x'.repeat(41), other: 'Ok' }, sections: [section, 7] },
+      context,
+    );
+    expect(lenient.ok && lenient.overlay.titles).toEqual({ other: 'Ok' });
+    expect(lenient.ok && lenient.overlay.sections).toEqual([section]);
+  });
+
+  it('omits the optional fields when a document has none', () => {
+    const plain = { ...clone(example) } as Record<string, unknown>;
+    delete plain.titles;
+    delete plain.sections;
+    delete plain.deletedSectionIds;
+    const result = validateNavigationOverlay(plain, context, { strict: true });
+    expect(result.ok && Object.keys(result.overlay)).not.toContain('titles');
+  });
+
+  it('keeps pinnedPaths only when the document has them', () => {
+    const legacy = validateNavigationOverlay(example, context, { strict: true });
+    expect(legacy.ok && 'pinnedPaths' in legacy.overlay).toBe(false);
+    const pinned = validateNavigationOverlay(
+      { ...clone(example), pinnedPaths: ['notes'] },
+      context,
+      {
+        strict: true,
+      },
+    );
+    expect(pinned.ok && pinned.overlay.pinnedPaths).toEqual(['notes']);
+    const bad = { ...clone(example), pinnedPaths: ['a', 'a'] };
+    expect(validateNavigationOverlay(bad, context, { strict: true }).ok).toBe(false);
+    const lenient = validateNavigationOverlay(bad, context);
+    expect(lenient.ok && lenient.overlay.pinnedPaths).toEqual([]);
   });
 
   it('matches the schema constants', () => {
     expect(schema.properties.installedApps.maxItems).toBe(OVERLAY_LIMITS.maxApps);
     expect(schema.properties.order.maxItems).toBe(OVERLAY_LIMITS.maxOrder);
     expect(schema.properties.hiddenPaths.maxItems).toBe(OVERLAY_LIMITS.maxHiddenPaths);
+    expect(schema.properties.pinnedPaths.maxItems).toBe(OVERLAY_LIMITS.maxPinnedPaths);
     expect(app.properties.id.maxLength).toBe(OVERLAY_LIMITS.maxIdLength);
     expect(app.properties.name.maxLength).toBe(OVERLAY_LIMITS.maxNameLength);
     expect(app.properties.url.maxLength).toBe(OVERLAY_LIMITS.maxUrlLength);

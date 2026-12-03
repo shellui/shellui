@@ -7,6 +7,8 @@ import {
   MARKETPLACE_INSTALL_RESULT,
   MARKETPLACE_LIST,
   MARKETPLACE_LIST_RESULT,
+  MARKETPLACE_PIN,
+  MARKETPLACE_PIN_RESULT,
   MARKETPLACE_UNINSTALL,
   MARKETPLACE_UNINSTALL_RESULT,
 } from './messages.js';
@@ -61,7 +63,14 @@ export type MarketplaceClient = {
   listInstalledApps: () => Promise<MarketplaceAppInfo[]>;
   installApp: (request: MarketplaceInstallRequest) => Promise<MarketplaceAppInfo>;
   uninstallApp: (appId: string) => Promise<void>;
+  /** Show or hide an installed app in the sidebar. */
+  pinApp: (appId: string, pinned: boolean) => Promise<void>;
 };
+
+async function expectOk(promise: Promise<ResultPayload>, fallback: string): Promise<void> {
+  const result = await promise;
+  if (!result.ok) throw new Error(result.error || fallback);
+}
 
 export function createMarketplaceClient(sdk: MarketplaceSdk): MarketplaceClient {
   return {
@@ -81,13 +90,17 @@ export function createMarketplaceClient(sdk: MarketplaceSdk): MarketplaceClient 
       }
       return result.app;
     },
-    async uninstallApp(appId: string) {
-      const result = await requestResult(sdk, MARKETPLACE_UNINSTALL, MARKETPLACE_UNINSTALL_RESULT, {
-        appId,
-      });
-      if (!result.ok) {
-        throw new Error(result.error || 'marketplace_uninstall_failed');
-      }
+    uninstallApp(appId: string) {
+      return expectOk(
+        requestResult(sdk, MARKETPLACE_UNINSTALL, MARKETPLACE_UNINSTALL_RESULT, { appId }),
+        'marketplace_uninstall_failed',
+      );
+    },
+    pinApp(appId: string, pinned: boolean) {
+      return expectOk(
+        requestResult(sdk, MARKETPLACE_PIN, MARKETPLACE_PIN_RESULT, { appId, pinned }),
+        'marketplace_pin_failed',
+      );
     },
   };
 }

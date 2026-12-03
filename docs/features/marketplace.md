@@ -49,7 +49,35 @@ The overlay is version `1` and stores one layout per person and company:
 - `installedApps`: apps added at runtime
 - `order`: navigation paths
 - `hiddenPaths`: paths hidden by the person
+- `titles`: custom item titles by path, up to 40 characters (optional)
+- `sections`: sections the person arranged or created, each with an `id`, a `title` of up to 32 characters, and its member `paths` in order. At most 12. A listed section is the whole truth for its members (optional)
+- `deletedSectionIds`: shell config sections the person removed (optional)
+- `pinnedPaths` (optional): installed apps shown in the sidebar. A layout without it shows every installed app
 - `updatedAt`
+
+A section id is `group:<slug>`, from the English title of a section in your config, or `custom:<id>` for one the person created. `order` may hold section ids next to paths, so sections and loose items sort together. An overlay without the optional fields works as before. The same schema, `packages/sdk/schemas/navigation-overlay.v1.json`, ships in identity-service. The editor writes only the sections the person created or changed, so a later change to an untouched config section still reaches them. A path belongs to at most one section: when a stored layout lists it twice, the first section wins. A section whose `group:` id matches no config section is shown as a section of its own, so its items stay visible. Locked items and sections with `position: "end"` are never moved: the merge ignores any section, `deletedSectionIds` entry or `order` that targets them. A locked item inside a normal group stays in that group when the group is listed or removed. Custom sections sit above the bottom of the sidebar, so the end group and the Marketplace item keep the place the config gave them. Unlocked items after the end group, such as installed apps, stay sortable and can join a section.
+
+**Upgrading.** The optional fields are dropped by a shell older than this release. If someone opens the same account on an older shell and changes their navigation there, that save removes `titles`, `sections` and `deletedSectionIds`. Update every shell that shares an account before people edit their layout.
+
+## Sidebar item and pins
+
+The shell adds a **Marketplace** item (lucide `store` icon, bundled) to the bottom section, right before the item with path `settings`, or last in that section when there is none. It is locked. To use your own item, add one with path `marketplace` to your navigation.
+
+A new install is pinned, and a toast offers to open it. Hover a pinned app in the sidebar to unpin it; the toast offers Undo. An unpinned app stays installed and keeps its route, so My applications in Shellui Marketplace still opens it. When the config has a group titled `Applications`, new apps are added to it.
+
+## Company apps
+
+When a person is signed in, the shell reads `GET {marketplace.apiUrl}/api/library` with their token. The answer lists the apps an admin installed for everyone in the company, and whether members may install apps themselves (off by default, set in the admin Marketplace section). Company apps go through the same checks as any install and run as third-party apps. They are pinned unless the person hides them, which is stored in `hiddenPaths`. Only an admin can remove them; `uninstallApp` returns `company_app`.
+
+Signed in, the shell reports each install to `POST {marketplace.apiUrl}/api/apps/<id>/install` before it saves it. When the company turned member installs off, the service answers `marketplace_disabled` and nothing is installed. Other failures do not block the install.
+
+The CLI adds the `marketplace.apiUrl` origin to the shell CSP `connect-src`.
+
+Admin reads `settings.marketplace.apiUrl`, which the shell sends only to shell-owned and admin top-level frames, and shows a Marketplace section where company admins choose whether this service records member installs and which company apps every member gets.
+
+## Settings > Marketplace
+
+Under Preferences, **Marketplace** lists installed apps with where each came from (installed by you, or set by your admin). Each has a sidebar switch. Your own apps can be uninstalled after a confirmation; company apps cannot.
 
 Items with `locked: true` stay visible. People cannot hide or remove them.
 
@@ -81,11 +109,16 @@ Third-party iframes use `referrerPolicy="no-referrer"`, a sandbox of `allow-same
 
 When `navigationCustomization.enabled` is true, Settings includes **Navigation**. From there a person can:
 
-- Move items up or down (buttons, keyboard focus, locked items included)
+- Drag items by their handle to reorder them or move them between sections. Keyboard users press Space on the handle and use the arrow keys, or use the row menu: **Move up**, **Move down**, **Move to** a section
+- Rename items and sections in place. Enter or leaving the field saves, Escape cancels, and clearing an item title restores the default. A third-party app keeps its "(third-party)" mark after a rename, and a title cannot match a shell label such as Settings
+- Add, rename, reorder and delete sections. Deleting a section moves its items out of it and uninstalls nothing
+- Undo the last changes (up to 10) with **Undo** or Ctrl/Cmd+Z
 - Hide or show unlocked items. `locked: true` stays visible and shows a locked state
 - Uninstall an app that was installed from Shellui Marketplace
 - Turn `ui`, `navigate`, `storage`, and `ai` off for a third-party app without uninstalling it. The change applies on the next message from that frame
 - Reset navigation to the build-time `shellui.config.json` list
+
+Changes save as you make them, and the sidebar updates at once with no page refresh. Settings runs in its own frame, so the shell tells its other documents (the sidebar frame and other tabs of the same origin) through a `BroadcastChannel` named `shellui:navigation-overlay`. The message carries no layout. Each receiver reads the saved layout again through its own storage and validates it.
 
 ## shellui add
 
@@ -111,6 +144,7 @@ await shellui.marketplace.installApp({
   capabilities: ['ui', 'storage'],
 });
 await shellui.marketplace.uninstallApp('notes');
+await shellui.marketplace.pinApp('notes', false);
 ```
 
-The host rejects `shellui.marketplace.*` messages from every other origin.
+Listed apps carry `source` (`user` or `company`) and `pinned`. To open an app, call `shellui.navigate('/' + app.path)`. The host rejects `shellui.marketplace.*` messages from every other origin.

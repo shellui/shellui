@@ -79,7 +79,12 @@ describe('parseMcpPersonalStatus', () => {
   it('parses enabled status and url', () => {
     expect(
       parseMcpPersonalStatus({ mcp_enabled: true, mcp_url: 'https://ai.test/c/1/mcp' }),
-    ).toEqual({ mcpEnabled: true, mcpUrl: 'https://ai.test/c/1/mcp', globalMcpUrl: null });
+    ).toEqual({
+      mcpEnabled: true,
+      companyMcpEnabled: true,
+      mcpUrl: 'https://ai.test/c/1/mcp',
+      globalMcpUrl: null,
+    });
   });
 
   it('parses global_mcp_url when present', () => {
@@ -89,7 +94,12 @@ describe('parseMcpPersonalStatus', () => {
         mcp_url: null,
         global_mcp_url: 'https://dash.example.com/mcp',
       }),
-    ).toEqual({ mcpEnabled: true, mcpUrl: null, globalMcpUrl: 'https://dash.example.com/mcp' });
+    ).toEqual({
+      mcpEnabled: true,
+      companyMcpEnabled: true,
+      mcpUrl: null,
+      globalMcpUrl: 'https://dash.example.com/mcp',
+    });
   });
 
   it('drops invalid global_mcp_url', () => {
@@ -99,7 +109,7 @@ describe('parseMcpPersonalStatus', () => {
         mcp_url: null,
         global_mcp_url: 'https://dash.example.com',
       }),
-    ).toEqual({ mcpEnabled: true, mcpUrl: null, globalMcpUrl: null });
+    ).toEqual({ mcpEnabled: true, companyMcpEnabled: true, mcpUrl: null, globalMcpUrl: null });
   });
 
   it('parses global_identity when present', () => {
@@ -109,7 +119,28 @@ describe('parseMcpPersonalStatus', () => {
         mcp_url: null,
         global_identity: false,
       }),
-    ).toEqual({ mcpEnabled: true, mcpUrl: null, globalMcpUrl: null, globalIdentity: false });
+    ).toEqual({
+      mcpEnabled: true,
+      companyMcpEnabled: true,
+      mcpUrl: null,
+      globalMcpUrl: null,
+      globalIdentity: false,
+    });
+  });
+
+  it('parses company_mcp_enabled and defaults a missing flag to true', () => {
+    expect(
+      parseMcpPersonalStatus({ mcp_enabled: false, company_mcp_enabled: false, mcp_url: null }),
+    ).toEqual({
+      mcpEnabled: false,
+      companyMcpEnabled: false,
+      mcpUrl: null,
+      globalMcpUrl: null,
+    });
+    expect(
+      parseMcpPersonalStatus({ mcp_enabled: true, mcp_url: 'https://ai.test/c/1/mcp' })
+        ?.companyMcpEnabled,
+    ).toBe(true);
   });
 
   it('returns null for invalid payloads', () => {

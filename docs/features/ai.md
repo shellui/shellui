@@ -32,6 +32,8 @@ Only `true` turns AI on. When `ai` or `ai.enabled` is omitted, or set to `false`
 
 This is separate from the in-app **Settings → AI → Allow apps to use AI** toggle, which soft-disables inference while keeping the AI settings panel available (when the config feature is on).
 
+If an admin turns MCP off for the company (`GET /api/v1/mcp/personal/status` returns `company_mcp_enabled: false`), the shell also hides Settings → AI, MCP agents, and the on-device AI host. MCP connections are refused by identity-service and ai-service.
+
 ## Lazy loading (when AI is enabled in config)
 
 Even with config AI on:

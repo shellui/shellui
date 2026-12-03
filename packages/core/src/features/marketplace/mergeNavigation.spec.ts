@@ -50,7 +50,8 @@ describe('mergeNavigationOverlay', () => {
       createMarketplaceNavigationItem('https://marketplace.shellui.com'),
     );
     const paths = merged.map((entry) => ('path' in entry ? entry.path : ''));
-    expect(paths).toEqual(['notes', 'home', 'docs', 'marketplace']);
+    // Locked items ignore `order` and keep the place the config gave them.
+    expect(paths).toEqual(['notes', 'home', 'marketplace', 'docs']);
     const homeItem = merged.find(
       (entry) => 'path' in entry && entry.path === 'home',
     ) as NavigationItem;
@@ -77,6 +78,65 @@ describe('mergeNavigationOverlay', () => {
     const merged = mergeNavigationOverlay([], overlay, null);
     const notes = merged[0] as NavigationItem;
     expect(notes.icon).toBeUndefined();
+  });
+});
+
+describe('mergeNavigationOverlay: Marketplace item, pins and company apps', () => {
+  const settings: NavigationItem = {
+    label: 'Settings',
+    path: 'settings',
+    url: '/__settings',
+    position: 'end',
+  };
+  const marketplace = createMarketplaceNavigationItem('https://marketplace.shellui.com');
+  const pathsOf = (entries: ReturnType<typeof mergeNavigationOverlay>) =>
+    entries.map((entry) => ('path' in entry ? entry.path : `group:${String(entry.title)}`));
+
+  it('labels the item Marketplace with the store icon, in the bottom section before Settings', () => {
+    expect(marketplace).toMatchObject({
+      label: { en: 'Marketplace', fr: 'Marketplace' },
+      icon: '/icons/store.svg',
+      position: 'end',
+      locked: true,
+    });
+    expect(pathsOf(mergeNavigationOverlay([home, settings, docs], null, marketplace))).toEqual([
+      'home',
+      'marketplace',
+      'settings',
+      'docs',
+    ]);
+    expect(pathsOf(mergeNavigationOverlay([home], null, marketplace))).toEqual([
+      'home',
+      'marketplace',
+    ]);
+  });
+
+  it('hides an unpinned app but keeps its route, and adds new apps to the Applications group', () => {
+    const group = { title: 'Applications', items: [docs] };
+    const overlay = {
+      ...emptyNavigationOverlay(),
+      installedApps: [app(), app({ id: 'todo', path: 'todo', name: 'Todo' })],
+      pinnedPaths: ['todo'],
+    };
+    const merged = mergeNavigationOverlay([home, group], overlay, null);
+    const apps = (merged[1] as { items: NavigationItem[] }).items;
+    expect(apps.map((item) => [item.path, item.hidden === true])).toEqual([
+      ['docs', false],
+      ['notes', true],
+      ['todo', false],
+    ]);
+  });
+
+  it('shows company apps unless hidden, and never twice', () => {
+    const company = [app({ id: 'crm', path: 'crm', name: 'CRM' }), app()];
+    const overlay = { ...emptyNavigationOverlay(), installedApps: [app()], hiddenPaths: ['crm'] };
+    const merged = mergeNavigationOverlay([home], overlay, null, [], company);
+    expect(pathsOf(merged)).toEqual(['home', 'notes', 'crm']);
+    expect((merged[2] as NavigationItem).hidden).toBe(true);
+    expect((merged[2] as NavigationItem).label).toEqual({
+      en: 'CRM (third-party)',
+      fr: 'CRM (tiers)',
+    });
   });
 });
 

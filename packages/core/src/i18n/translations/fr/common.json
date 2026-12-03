@@ -189,7 +189,15 @@
       "storage": "Stockage",
       "ai": "IA",
       "auth": "Connexion"
-    }
+    },
+    "installed": "{{name}} installé. Épinglé à votre barre latérale.",
+    "open": "Ouvrir",
+    "unpin": "Désépingler de la barre latérale",
+    "unpinApp": "Désépingler {{name}} de la barre latérale",
+    "unpinned": "{{name}} désépinglé.",
+    "undo": "Annuler",
+    "installWhere": "Elle apparaît dans votre barre latérale et dans Mes applications.",
+    "notShellui": "Cette application n'est pas publiée par Shellui."
   },
   "windows": {
     "applications": "Applications",

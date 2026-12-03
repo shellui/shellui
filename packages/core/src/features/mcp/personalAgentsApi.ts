@@ -18,6 +18,11 @@ export type McpPersonalService = (typeof MCP_PERSONAL_SERVICE_OPTIONS)[number];
 
 export type McpPersonalStatus = {
   mcpEnabled: boolean;
+  /**
+   * Company MCP policy from identity (`company_mcp_enabled`).
+   * Missing on older identity versions: treat as true.
+   */
+  companyMcpEnabled: boolean;
   mcpUrl: string | null;
   /**
    * Full global MCP URL from identity: trusted `DASHBOARD_PUBLIC_URL` without a trailing slash, plus `/mcp`.
@@ -199,6 +204,7 @@ export const parseMcpPersonalStatus = (payload: unknown): McpPersonalStatus | nu
     typeof record.global_identity === 'boolean' ? record.global_identity : undefined;
   return {
     mcpEnabled: record.mcp_enabled,
+    companyMcpEnabled: record.company_mcp_enabled !== false,
     mcpUrl,
     globalMcpUrl,
     ...(globalIdentity !== undefined ? { globalIdentity } : {}),

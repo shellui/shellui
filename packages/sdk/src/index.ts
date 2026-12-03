@@ -103,6 +103,7 @@ export type {
   SettingsAdministrationNavigationItem,
   SettingsStorage,
   SettingsHosting,
+  SettingsMarketplace,
   SettingsEmail,
   SettingsAiService,
   ThemeColorsMode,
@@ -797,6 +798,8 @@ export {
 } from './marketplace/capabilities.js';
 export type { MarketplaceAppInfo, MarketplaceInstallRequest } from './marketplace/types.js';
 export {
+  CUSTOM_KEY_PREFIX,
+  GROUP_KEY_PREFIX,
   NAVIGATION_OVERLAY_VERSION,
   OVERLAY_LIMITS,
   RESERVED_PATH_SEGMENTS,
@@ -809,6 +812,7 @@ export {
   validateInstalledApp,
   validateNavigationOverlay,
   type InstalledAppRecordShape,
+  type OverlaySectionShape,
   type NavigationOverlayShape,
   type OverlayRejection,
   type OverlayValidationContext,
@@ -823,6 +827,8 @@ export {
   MARKETPLACE_INSTALL_RESULT,
   MARKETPLACE_LIST,
   MARKETPLACE_LIST_RESULT,
+  MARKETPLACE_PIN,
+  MARKETPLACE_PIN_RESULT,
   MARKETPLACE_UNINSTALL,
   MARKETPLACE_UNINSTALL_RESULT,
 } from './marketplace/messages.js';

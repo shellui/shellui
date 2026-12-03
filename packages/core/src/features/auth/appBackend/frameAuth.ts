@@ -11,7 +11,13 @@ import {
   findThirdPartyAppForFrameSrc,
   originHasThirdPartyInstall,
 } from '../../marketplace/installedAppRegistry';
-import { isShellSettingsFrameSrc, isTrustedFrameForAuthToken } from '../../security/trustedFrames';
+import { isAdminFrame } from '../../admin/utils';
+import { isFrameForAppUrl } from '../../layouts/utils';
+import {
+  isShellOwnedFrameSrc,
+  isShellSettingsFrameSrc,
+  isTrustedFrameForAuthToken,
+} from '../../security/trustedFrames';
 import urls from '../../../constants/urls';
 import type { AuthSession } from '../types';
 import {
@@ -159,6 +165,8 @@ export type FrameAuthPropagationOptions = {
   aiService?: AiServiceConfig | null;
   /** Set for an installed third-party app. `buildSettingsForPropagation` then sends the short list only. */
   thirdParty?: { ai: boolean };
+  /** Marketplace URLs, only for shell-owned or admin top-level frames. */
+  includeMarketplace?: boolean;
 };
 
 function toPropagationOptions(delivery: FrameAuthDelivery): FrameAuthPropagationOptions {
@@ -179,6 +187,27 @@ function frameOriginHasThirdPartyInstall(frameSrc: string, shellOrigin?: string 
   }
 }
 
+function includeMarketplaceForFrame(
+  frameSrc: string,
+  config: ShellUIConfig | undefined,
+  shellOrigin?: string | null,
+): boolean {
+  const origin = currentShellOrigin(shellOrigin);
+  if (
+    origin &&
+    (isShellOwnedFrameSrc(frameSrc, origin) || isShellSettingsFrameSrc(frameSrc, origin))
+  ) {
+    return true;
+  }
+  if (isAdminFrame(frameSrc, config)) return true;
+  return (config?.administration?.navigation ?? []).some(
+    (item) =>
+      item.openIn !== 'external' &&
+      Boolean(item.url?.trim()) &&
+      isFrameForAppUrl(frameSrc, item.url),
+  );
+}
+
 /** Options for `buildSettingsForPropagation`. Shell frames omit the override keys. */
 export function frameAuthPropagationOptions(input: {
   frameSrc: string;
@@ -195,9 +224,13 @@ export function frameAuthPropagationOptions(input: {
       includeAuthAccessToken: false,
       accessToken: null,
       thirdParty: { ai: Boolean(installed?.capabilities.includes('ai')) },
+      includeMarketplace: false,
     };
   }
-  return toPropagationOptions(resolveFrameAuthDelivery(input));
+  return {
+    ...toPropagationOptions(resolveFrameAuthDelivery(input)),
+    includeMarketplace: includeMarketplaceForFrame(input.frameSrc, input.config, input.shellOrigin),
+  };
 }
 
 /**
@@ -216,21 +249,24 @@ export function childFrameAuthPropagationOptions(input: {
   const { identity, getAppSession } = input;
   const allowed = input.services ?? {};
   const session = identity ? getAppSession(identity.key) : null;
-  return toPropagationOptions({
-    includeAuthAccessToken: Boolean(identity),
-    accessToken: session?.accessToken ?? null,
-    overrideAuthBackend: true,
-    authBackendBaseUrl: identity?.type === 'shellui' ? identity.url : null,
-    overrideUser: true,
-    settingsUser: settingsUserFromSession(session),
-    services: {
-      email: allowed.email ? { url: allowed.email } : null,
-      // The files app URL rides on storage and is dropped when storage is not allowed.
-      storage: allowed.storage
-        ? { url: allowed.storage, ...(allowed.files ? { filesUrl: allowed.files } : {}) }
-        : null,
-      hosting: allowed.hosting ? { url: allowed.hosting } : null,
-      aiService: allowed.aiService ? { url: allowed.aiService } : null,
-    },
-  });
+  return {
+    ...toPropagationOptions({
+      includeAuthAccessToken: Boolean(identity),
+      accessToken: session?.accessToken ?? null,
+      overrideAuthBackend: true,
+      authBackendBaseUrl: identity?.type === 'shellui' ? identity.url : null,
+      overrideUser: true,
+      settingsUser: settingsUserFromSession(session),
+      services: {
+        email: allowed.email ? { url: allowed.email } : null,
+        // The files app URL rides on storage and is dropped when storage is not allowed.
+        storage: allowed.storage
+          ? { url: allowed.storage, ...(allowed.files ? { filesUrl: allowed.files } : {}) }
+          : null,
+        hosting: allowed.hosting ? { url: allowed.hosting } : null,
+        aiService: allowed.aiService ? { url: allowed.aiService } : null,
+      },
+    }),
+    includeMarketplace: false,
+  };
 }

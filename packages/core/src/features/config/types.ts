@@ -99,6 +99,8 @@ export interface NavigationItem {
 }
 
 export interface NavigationGroup {
+  /** Set by the shell when it merges a navigation layout. Do not set it in the config. */
+  key?: string;
   title: string | LocalizedString;
   items: NavigationItem[];
   /** Sidebar position: 'start' (default) or 'end'. End groups are rendered in the sidebar footer. */

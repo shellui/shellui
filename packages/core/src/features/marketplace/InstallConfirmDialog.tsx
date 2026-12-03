@@ -55,6 +55,7 @@ export function InstallConfirmDialog({
               name: summary?.name ?? '',
               origin: summary?.origin ?? '',
             })}{' '}
+            {t('marketplace.installWhere')} {t('marketplace.notShellui')}{' '}
             {t('marketplace.capabilities', { list: capabilities })}
             {summary?.deniedPrivileged ? ` ${t('marketplace.hostOnly')}` : ''}
           </AlertDialogDescription>
