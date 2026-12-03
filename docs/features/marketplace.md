@@ -75,9 +75,9 @@ The CLI adds the `marketplace.apiUrl` origin to the shell CSP `connect-src`.
 
 Admin reads `settings.marketplace.apiUrl`, which the shell sends only to shell-owned and admin top-level frames, and shows a Marketplace section where company admins choose whether this service records member installs and which company apps every member gets.
 
-## Settings > Marketplace
+## My applications
 
-Under Preferences, **Marketplace** lists installed apps with where each came from (installed by you, or set by your admin). Each has a sidebar switch. Your own apps can be uninstalled after a confirmation; company apps cannot.
+Installed apps, where each came from (installed by you, or set by your admin), pins and uninstall live in the Marketplace page, on its **My applications** tab. Settings has no separate list. Settings > Navigation still reorders, renames, hides and sets permissions.
 
 Items with `locked: true` stay visible. People cannot hide or remove them.
 

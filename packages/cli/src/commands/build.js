@@ -108,7 +108,7 @@ function getConfigAdminRoutePath(config) {
  * Union of navigation paths and shell built-in routes to materialize as dist/<path>/index.html.
  * @param {Array<{ path?: string; items?: Array<{ path?: string }> }>} navigation
  * @param {string} corePackagePath
- * @param {{ backend?: { adminPathname?: string } }} [config]
+ * @param {{ backend?: { adminPathname?: string }; marketplace?: unknown }} [config]
  * @returns {string[]}
  */
 export function getMaterializedRoutePaths(navigation, corePackagePath, config = {}) {
@@ -118,7 +118,27 @@ export function getMaterializedRoutePaths(navigation, corePackagePath, config = 
   ]);
   const adminOverride = getConfigAdminRoutePath(config);
   if (adminOverride) paths.add(adminOverride);
+  // The shell adds the Marketplace item at runtime, so it is not in `navigation`.
+  const marketplacePath = marketplaceMaterializedPath(config.marketplace);
+  if (marketplacePath) paths.add(marketplacePath);
   return [...paths].sort();
+}
+
+/**
+ * The /marketplace route is materialized only for a real marketplace config:
+ * `true` (defaults) or a plain object. Other truthy values are ignored.
+ * @param {unknown} marketplace
+ * @returns {string | null}
+ */
+export function marketplaceMaterializedPath(marketplace) {
+  if (marketplace === true) return 'marketplace';
+  if (!marketplace || typeof marketplace !== 'object' || Array.isArray(marketplace)) return null;
+  return 'marketplace';
+}
+
+/** False when the file is already in dist, usually copied from `static/<path>/index.html`. */
+export function shouldWriteMaterializedIndex(routeIndexPath) {
+  return !fs.existsSync(routeIndexPath);
 }
 
 /**
@@ -342,6 +362,8 @@ export async function buildCommand(root = '.', options = {}) {
           if (!fs.existsSync(routeDir)) {
             fs.mkdirSync(routeDir, { recursive: true });
           }
+          // Keep a file already in dist, usually copied from static/<path>/index.html.
+          if (!shouldWriteMaterializedIndex(routeIndexPath)) continue;
           // Absolute `/assets/...` URLs stay as-is. Any remaining `./` refs climb to dist/web.
           const depth = routePath.split('/').filter(Boolean).length;
           fs.writeFileSync(routeIndexPath, rewriteRelativeAssetDepth(indexHtml, depth), 'utf-8');

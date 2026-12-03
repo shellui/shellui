@@ -47,7 +47,8 @@ export function NavigationSection({
       ref={sortable.setNodeRef}
       style={style}
       data-slot="nav-editor-section"
-      className={`overflow-hidden rounded-xl border border-border bg-card ${sortable.isDragging ? 'opacity-40' : ''}`}
+      data-section-id={id}
+      className={`overflow-hidden rounded-xl border border-border bg-card dark:border-foreground/20 ${sortable.isDragging ? 'opacity-40' : ''}`}
     >
       <header className="flex h-11 items-center gap-2 bg-muted/50 px-3">
         <Button
@@ -57,7 +58,7 @@ export function NavigationSection({
           size="sm"
           disabled={disabled}
           aria-label={t('customizeNavigation.reorder', { name: title })}
-          className="size-8 shrink-0 cursor-grab touch-none p-0 text-muted-foreground active:cursor-grabbing"
+          className="size-8 shrink-0 cursor-grab touch-none p-0 text-foreground/70 hover:text-foreground active:cursor-grabbing [@media(pointer:coarse)]:size-11"
           {...sortable.attributes}
           {...sortable.listeners}
         >
@@ -81,7 +82,7 @@ export function NavigationSection({
               type="button"
               variant="ghost"
               size="sm"
-              className="size-8 p-0"
+              className="size-8 p-0 text-foreground/70 hover:text-foreground [@media(pointer:coarse)]:size-11"
               disabled={disabled}
               aria-label={t('customizeNavigation.sectionActions', { name: title })}
             >
@@ -106,7 +107,7 @@ export function NavigationSection({
         items={itemIds}
         strategy={verticalListSortingStrategy}
       >
-        <ul className="divide-y divide-border">{children}</ul>
+        <ul className="divide-y divide-border dark:divide-foreground/15">{children}</ul>
       </SortableContext>
       {itemIds.length === 0 ? (
         <p className="m-3 flex h-12 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
