@@ -49,7 +49,26 @@ The overlay is version `1` and stores one layout per person and company:
 - `installedApps`: apps added at runtime
 - `order`: navigation paths
 - `hiddenPaths`: paths hidden by the person
+- `pinnedPaths` (optional): installed apps shown in the sidebar. A layout without it shows every installed app
 - `updatedAt`
+
+## Sidebar item and pins
+
+The shell adds a **Marketplace** item (lucide `store` icon, bundled) to the bottom section, right before the item with path `settings`, or last in that section when there is none. It is locked. To use your own item, add one with path `marketplace` to your navigation.
+
+A new install is pinned, and a toast offers to open it. Hover a pinned app in the sidebar to unpin it; the toast offers Undo. An unpinned app stays installed and keeps its route, so My applications in Shellui Marketplace still opens it. When the config has a group titled `Applications`, new apps are added to it.
+
+## Company apps
+
+When a person is signed in, the shell reads `GET {marketplace.apiUrl}/api/library` with their token. The answer lists the apps an admin installed for everyone in the company, and whether members may install apps themselves (off by default, set in the admin Marketplace section). Company apps go through the same checks as any install and run as third-party apps. They are pinned unless the person hides them, which is stored in `hiddenPaths`. Only an admin can remove them; `uninstallApp` returns `company_app`.
+
+Signed in, the shell reports each install to `POST {marketplace.apiUrl}/api/apps/<id>/install` before it saves it. When the company turned member installs off, the service answers `marketplace_disabled` and nothing is installed. Other failures do not block the install.
+
+The CLI adds the `marketplace.apiUrl` origin to the shell CSP `connect-src`.
+
+## Settings > Marketplace
+
+Under Preferences, **Marketplace** lists installed apps with where each came from (installed by you, or set by your admin). Each has a sidebar switch. Your own apps can be uninstalled after a confirmation; company apps cannot.
 
 Items with `locked: true` stay visible. People cannot hide or remove them.
 
@@ -111,6 +130,7 @@ await shellui.marketplace.installApp({
   capabilities: ['ui', 'storage'],
 });
 await shellui.marketplace.uninstallApp('notes');
+await shellui.marketplace.pinApp('notes', false);
 ```
 
-The host rejects `shellui.marketplace.*` messages from every other origin.
+Listed apps carry `source` (`user` or `company`) and `pinned`. To open an app, call `shellui.navigate('/' + app.path)`. The host rejects `shellui.marketplace.*` messages from every other origin.

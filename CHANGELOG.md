@@ -22,6 +22,13 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### ✨ Feature
 
+- Shellui Marketplace in the sidebar: the item is labeled **Marketplace** with the lucide `store` icon (bundled, `/icons/store.svg`) and sits in the bottom section right before Settings.
+- Pins. A new install is pinned to the sidebar and a toast offers to open it. Pinned apps show an unpin action on hover, with Undo. An unpinned app stays installed and keeps its route. The overlay gains an optional `pinnedPaths` list; a layout saved without it shows every app as before.
+- Company apps. A signed-in shell reads `GET {marketplace.apiUrl}/api/library` and runs the apps an admin installed for the company as third-party apps, pinned unless the person hides them. People cannot uninstall them (`company_app`).
+- Install check. Signed in, the shell reports the install to `POST {marketplace.apiUrl}/api/apps/<id>/install` before saving it and refuses it with `marketplace_disabled` when the company turned member installs off.
+- Settings > Preferences > **Marketplace** lists installed apps with where each came from (installed by you, set by your admin), a sidebar switch, and uninstall for your own apps.
+- SDK: `shellui.marketplace.pinApp(appId, pinned)` (`SHELLUI_MARKETPLACE_PIN`, marketplace frame only), and `source` and `pinned` on listed apps.
+- The CLI adds the marketplace API origin to the shell CSP `connect-src` when `marketplace` is on.
 - New navigation item option `canUpdateSettings`. An app that sets it to `true` can change appearance, language and layout only. Other fields stay as they are. Installed marketplace apps never can.
 
 ### 🐛 Bug Fixes
