@@ -32,6 +32,11 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 - `@shellui/core` depends on `@dnd-kit/core`, `@dnd-kit/sortable` and `@dnd-kit/utilities` for drag and drop.
 - `NavigationContext` gains `saveNavigationLayout`, `navigationTitles` and `deletedSectionIds`.
 
+### 🐛 Bug Fixes
+
+- A locked item inside a normal navigation group stays in that group when the group is listed or removed in the overlay, instead of moving to the top level.
+- Custom sections stay above the bottom of the sidebar. The end group and the Marketplace item keep the place the config gave them. Unlocked items after the end group, such as installed apps, stay sortable and can join a section.
+
 ## [0.9.2] - 2026-12-03
 
 ### ✨ Feature
