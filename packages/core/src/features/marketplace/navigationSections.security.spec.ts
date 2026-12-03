@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { NavigationGroup, NavigationItem } from '../config/types';
+import {
+  createMarketplaceNavigationItem,
+  mergeNavigationOverlay,
+  type NavigationEntry,
+} from './mergeNavigation';
+import { layoutFromNavigation, layoutToFields, moveItem, addSection } from './navigationLayout';
+import { emptyNavigationOverlay, type NavigationOverlay } from './overlay';
+
+const item = (path: string, extra: Partial<NavigationItem> = {}): NavigationItem => ({
+  label: path,
+  path,
+  url: `https://app.example/${path}`,
+  ...extra,
+});
+const group = (title: string, paths: string[], extra: Partial<NavigationGroup> = {}) => ({
+  title,
+  items: paths.map((path) => item(path)),
+  ...extra,
+});
+
+const NAV: NavigationEntry[] = [
+  item('home', { locked: true }),
+  group('Main', ['a', 'b']),
+  group('Tools', ['x']),
+  group('Footer', ['docs'], { position: 'end' }),
+];
+const MARKET = createMarketplaceNavigationItem('https://marketplace.example');
+
+const overlay = (extra: Partial<NavigationOverlay>): NavigationOverlay => ({
+  ...emptyNavigationOverlay('2026-01-01T00:00:00.000Z'),
+  ...extra,
+});
+const merge = (extra: Partial<NavigationOverlay>) =>
+  mergeNavigationOverlay(NAV, overlay(extra), MARKET);
+const pathsOf = (entries: NavigationEntry[]) =>
+  entries.flatMap((entry) => ('items' in entry ? entry.items.map((i) => i.path) : [entry.path]));
+const find = (entries: NavigationEntry[], key: string) =>
+  entries.find((entry) => 'key' in entry && entry.key === key) as NavigationGroup | undefined;
+
+describe('a saved group section that matches no config section', () => {
+  it('keeps its items visible, as a section of its own', () => {
+    const merged = merge({
+      sections: [{ id: 'group:renamed', title: 'Mine', paths: ['a', 'b'] }],
+    });
+    const mine = find(merged, 'group:renamed');
+    expect(mine?.title).toBe('Mine');
+    expect(mine?.items.map((i) => i.path)).toEqual(['a', 'b']);
+    expect(pathsOf(merged).filter((path) => path === 'a')).toHaveLength(1);
+    expect(find(merged, 'group:main')).toBeUndefined();
+  });
+});
+
+describe('writing only what the person changed', () => {
+  const baseline = () => layoutFromNavigation(mergeNavigationOverlay(NAV, null, MARKET));
+  const current = (extra: Partial<NavigationOverlay> = {}) =>
+    layoutFromNavigation(mergeNavigationOverlay(NAV, overlay(extra), MARKET));
+
+  it('writes no section for an untouched layout', () => {
+    expect(layoutToFields(current(), baseline()).sections).toEqual([]);
+  });
+
+  it('writes the sections an edit changed or created, and not the others', () => {
+    const moved = moveItem(current(), 'a', { section: 'group:tools', index: 0 });
+    const ids = layoutToFields(moved, baseline()).sections.map((s) => s.id);
+    expect(ids.sort()).toEqual(['group:main', 'group:tools']);
+    const created = addSection(current(), 'work', 'Work');
+    expect(layoutToFields(created, baseline()).sections.map((s) => s.id)).toEqual(['custom:work']);
+  });
+
+  it('lets a later config change reach a section the person never touched', () => {
+    const edited = layoutToFields(addSection(current(), 'work', 'Work'), baseline());
+    const grown: NavigationEntry[] = [
+      item('home', { locked: true }),
+      group('Main', ['a', 'b']),
+      group('Tools', ['x', 'y']),
+    ];
+    const merged = mergeNavigationOverlay(grown, overlay(edited), MARKET);
+    expect(find(merged, 'group:tools')?.items.map((i) => i.path)).toEqual(['x', 'y']);
+  });
+});
+
+describe('a path belongs to at most one section', () => {
+  it('shows it once, in the first section that lists it', () => {
+    const merged = merge({
+      sections: [
+        { id: 'custom:one', title: 'One', paths: ['a'] },
+        { id: 'custom:two', title: 'Two', paths: ['a', 'b'] },
+      ],
+    });
+    expect(pathsOf(merged).filter((path) => path === 'a')).toHaveLength(1);
+    expect(find(merged, 'custom:one')?.items.map((i) => i.path)).toEqual(['a']);
+    expect(find(merged, 'custom:two')?.items.map((i) => i.path)).toEqual(['b']);
+  });
+
+  it('is written once by the editor, even from a layout that lists it twice', () => {
+    const bad = {
+      blocks: [
+        { kind: 'section' as const, key: 'custom:one', title: 'One', items: ['a'] },
+        { kind: 'section' as const, key: 'custom:two', title: 'Two', items: ['a', 'b'] },
+      ],
+      titles: {},
+      deleted: [],
+    };
+    const paths = layoutToFields(bad).sections.flatMap((section) => section.paths);
+    expect(paths).toEqual(['a', 'b']);
+  });
+});
+
+describe('a crafted layout cannot move fixed entries', () => {
+  const crafted = () =>
+    merge({
+      order: ['marketplace', 'group:footer', 'home', 'a'],
+      sections: [
+        { id: 'custom:x', title: 'X', paths: ['home', 'docs', 'marketplace', 'a'] },
+        { id: 'group:footer', title: 'Pwned', paths: [] },
+      ],
+      deletedSectionIds: ['group:footer'],
+    });
+
+  it('keeps locked items out of sections', () => {
+    const merged = crafted();
+    expect(find(merged, 'custom:x')?.items.map((i) => i.path)).toEqual(['a']);
+    for (const path of ['home', 'marketplace']) {
+      expect(merged.some((entry) => 'path' in entry && entry.path === path)).toBe(true);
+    }
+  });
+
+  it('leaves the end section as the config gave it', () => {
+    const footer = find(crafted(), 'group:footer');
+    expect(footer?.title).toBe('Footer');
+    expect(footer?.position).toBe('end');
+    expect(footer?.items.map((i) => i.path)).toEqual(['docs']);
+  });
+
+  it('ignores `order` for locked items', () => {
+    const merged = crafted();
+    const plain = merge({});
+    const place = (entries: NavigationEntry[], path: string) =>
+      entries.findIndex((entry) => 'path' in entry && entry.path === path);
+    expect(place(merged, 'home')).toBe(place(plain, 'home'));
+  });
+});

@@ -22,7 +22,7 @@ import { LegalDocumentsPanel } from './components/LegalDocumentsPanel';
 import { Storage } from './components/Storage';
 import { Ai } from './components/Ai';
 import { McpAgents } from './components/McpAgents';
-import { CustomizeNavigation } from './components/InstalledApps';
+import { CustomizeNavigation } from './components/navigationEditor/NavigationEditor';
 import { isTauri } from '../../service-worker/register';
 
 export const createSettingsRoutes = (t: (key: string) => string) => [

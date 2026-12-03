@@ -19,6 +19,12 @@ export const OVERLAY_LIMITS = {
   maxApps: 100,
   maxOrder: 200,
   maxHiddenPaths: 200,
+  maxTitles: 100,
+  maxTitleLength: 40,
+  maxSections: 12,
+  maxSectionTitleLength: 32,
+  maxSectionPaths: 100,
+  maxDeletedSections: 50,
   maxIdLength: 64,
   maxNameLength: 120,
   maxUrlLength: 2048,
@@ -63,11 +69,34 @@ export interface InstalledAppRecordShape {
   updatedAt: string;
 }
 
+/**
+ * Section ids. A section of the shell config is `group:<slug>` (slug of its English title). A
+ * section the person creates is `custom:<id>`. Ids may also appear in `order`, next to item paths.
+ */
+export const GROUP_KEY_PREFIX = 'group:';
+export const CUSTOM_KEY_PREFIX = 'custom:';
+
+/**
+ * A section the person arranged. It is the whole truth for its members: items are the listed
+ * `paths` in that order. A config section with no entry keeps what the config says.
+ */
+export interface OverlaySectionShape {
+  id: string;
+  title: string;
+  paths: string[];
+}
+
 export interface NavigationOverlayShape<App = InstalledAppRecordShape> {
   version: 1;
   installedApps: App[];
   order: string[];
   hiddenPaths: string[];
+  /** Custom item titles by path. Absent when none. */
+  titles?: Record<string, string>;
+  /** Sections the person arranged or created. Absent when none. */
+  sections?: OverlaySectionShape[];
+  /** Config sections the person removed. Their items move out of any section. */
+  deletedSectionIds?: string[];
   updatedAt: string;
 }
 
@@ -110,7 +139,18 @@ const APP_KEYS = new Set([
   'installedAt',
   'updatedAt',
 ]);
-const DOCUMENT_KEYS = new Set(['version', 'installedApps', 'order', 'hiddenPaths', 'updatedAt']);
+const DOCUMENT_KEYS = new Set([
+  'version',
+  'installedApps',
+  'order',
+  'hiddenPaths',
+  'titles',
+  'sections',
+  'deletedSectionIds',
+  'updatedAt',
+]);
+const SECTION_ID_PATTERN = /^(group|custom):[a-z0-9][a-z0-9._-]{0,62}$/;
+const SECTION_KEYS = new Set(['id', 'title', 'paths']);
 const KNOWN_CAPABILITIES = new Set<string>(APP_CAPABILITIES);
 const STORED_CAPABILITIES = new Set<string>(THIRD_PARTY_CAPABILITIES);
 
@@ -346,6 +386,71 @@ function boundedStrings(value: unknown, limit: number): string[] | null {
   return seen.size === value.length ? [...seen] : null;
 }
 
+function isTitle(value: unknown, max: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= max &&
+    value === value.trim() &&
+    // Control, format and line separator characters can disguise a title.
+    !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/.test(value)
+  );
+}
+
+/** Custom item titles. A bad entry is dropped, or refuses the document when strict. */
+function readTitles(value: unknown, strict: boolean): Record<string, string> | null {
+  if (value === undefined) return {};
+  if (!isRecord(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > OVERLAY_LIMITS.maxTitles) return null;
+  const out: Record<string, string> = {};
+  for (const [path, title] of entries) {
+    if (
+      path &&
+      path.length <= OVERLAY_LIMITS.maxPathLength &&
+      isTitle(title, OVERLAY_LIMITS.maxTitleLength)
+    ) {
+      out[path] = title;
+    } else if (strict) return null;
+  }
+  return out;
+}
+
+/** Sections as arranged by the person. A bad section is dropped, or refuses the document when strict. */
+function readSections(value: unknown, strict: boolean): OverlaySectionShape[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > OVERLAY_LIMITS.maxSections) return null;
+  const out: OverlaySectionShape[] = [];
+  const ids = new Set<string>();
+  for (const entry of value) {
+    const paths = isRecord(entry)
+      ? boundedStrings(entry.paths, OVERLAY_LIMITS.maxSectionPaths)
+      : null;
+    const ok =
+      isRecord(entry) &&
+      (!strict || Object.keys(entry).every((key) => SECTION_KEYS.has(key))) &&
+      typeof entry.id === 'string' &&
+      SECTION_ID_PATTERN.test(entry.id) &&
+      !ids.has(entry.id) &&
+      isTitle(entry.title, OVERLAY_LIMITS.maxSectionTitleLength) &&
+      paths;
+    if (!ok) {
+      if (strict) return null;
+      continue;
+    }
+    ids.add(entry.id as string);
+    out.push({ id: entry.id as string, title: entry.title as string, paths: paths as string[] });
+  }
+  return out;
+}
+
+function readDeleted(value: unknown, strict: boolean): string[] | null {
+  const ids = boundedStrings(value, OVERLAY_LIMITS.maxDeletedSections);
+  if (!ids) return null;
+  const valid = ids.filter((id) => id.startsWith(GROUP_KEY_PREFIX) && SECTION_ID_PATTERN.test(id));
+  return strict && valid.length !== ids.length ? null : valid;
+}
+
 export type OverlayValidation =
   | { ok: true; overlay: NavigationOverlayShape; dropped: number }
   | { ok: false; error: OverlayRejection };
@@ -384,6 +489,14 @@ export function validateNavigationOverlay(
   const hiddenPaths = boundedStrings(payload.hiddenPaths, OVERLAY_LIMITS.maxHiddenPaths);
   if (options.strict && (!order || !hiddenPaths)) return { ok: false, error: 'invalid_request' };
 
+  const strict = Boolean(options.strict);
+  const titles = readTitles(payload.titles, strict);
+  const sections = readSections(payload.sections, strict);
+  const deletedSectionIds = readDeleted(payload.deletedSectionIds, strict);
+  if (strict && (!titles || !sections || !deletedSectionIds)) {
+    return { ok: false, error: 'invalid_request' };
+  }
+
   const installedApps: InstalledAppRecordShape[] = [];
   const ids = new Set<string>();
   const paths = new Set<string>();
@@ -410,6 +523,9 @@ export function validateNavigationOverlay(
       installedApps,
       order: order ?? [],
       hiddenPaths: hiddenPaths ?? [],
+      ...(titles && Object.keys(titles).length ? { titles } : {}),
+      ...(sections?.length ? { sections } : {}),
+      ...(deletedSectionIds?.length ? { deletedSectionIds } : {}),
       updatedAt,
     },
   };
