@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NavigationItem, NavigationGroup, ThemeAsset } from '../../config/types';
 import {
@@ -45,6 +46,7 @@ export function SidebarInner({
   inset?: boolean;
 }) {
   const { t } = useTranslation();
+  const allNav = useMemo(() => [...startNav, ...endItems], [startNav, endItems]);
   const isTauriEnv = useIsTauriClient();
   const overlay = useMacOverlayChrome();
   const trafficLights = useMacTrafficLights();
@@ -197,7 +199,10 @@ export function SidebarInner({
           aria-label={t('shellChrome.mainNav')}
           className="flex min-w-0 flex-col gap-0.5 py-2"
         >
-          <NavigationContent navigation={startNav} />
+          <NavigationContent
+            navigation={startNav}
+            activeScope={allNav}
+          />
         </nav>
       </SidebarContent>
       <SidebarFooter
@@ -212,6 +217,7 @@ export function SidebarInner({
           >
             <NavigationContent
               navigation={endItems}
+              activeScope={allNav}
               trailing={
                 showAuthButton ? (
                   <LoginButton

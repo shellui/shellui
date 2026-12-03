@@ -108,7 +108,7 @@ function getConfigAdminRoutePath(config) {
  * Union of navigation paths and shell built-in routes to materialize as dist/<path>/index.html.
  * @param {Array<{ path?: string; items?: Array<{ path?: string }> }>} navigation
  * @param {string} corePackagePath
- * @param {{ backend?: { adminPathname?: string } }} [config]
+ * @param {{ backend?: { adminPathname?: string }; marketplace?: unknown }} [config]
  * @returns {string[]}
  */
 export function getMaterializedRoutePaths(navigation, corePackagePath, config = {}) {
@@ -118,6 +118,8 @@ export function getMaterializedRoutePaths(navigation, corePackagePath, config = 
   ]);
   const adminOverride = getConfigAdminRoutePath(config);
   if (adminOverride) paths.add(adminOverride);
+  // The shell adds the Marketplace item at runtime, so it is not in `navigation`.
+  if (config.marketplace) paths.add('marketplace');
   return [...paths].sort();
 }
 

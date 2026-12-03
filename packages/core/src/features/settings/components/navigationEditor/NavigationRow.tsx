@@ -73,7 +73,7 @@ export function NavigationRow({
           size="sm"
           disabled={disabled}
           aria-label={t('customizeNavigation.reorder', { name: title })}
-          className="size-8 shrink-0 cursor-grab touch-none p-0 text-muted-foreground active:cursor-grabbing"
+          className="size-8 shrink-0 cursor-grab touch-none p-0 text-foreground/70 hover:text-foreground active:cursor-grabbing [@media(pointer:coarse)]:size-11"
           {...sortable.attributes}
           {...sortable.listeners}
         >
@@ -104,7 +104,7 @@ export function NavigationRow({
               type="button"
               variant="ghost"
               size="sm"
-              className="size-8 p-0"
+              className="size-8 p-0 text-foreground/70 hover:text-foreground [@media(pointer:coarse)]:size-11"
               disabled={disabled}
               aria-label={t('customizeNavigation.actionsFor', { name: title })}
             >

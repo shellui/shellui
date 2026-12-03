@@ -105,3 +105,31 @@ describe('NavigationContent unpin', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 });
+
+describe('NavigationContent selected item', () => {
+  it('selects only the current route when the sidebar lists items in two parts', () => {
+    const home = { label: 'Home', path: '', url: 'https://home.example/' };
+    const store = { label: 'Marketplace', path: 'marketplace', url: 'https://store.example/' };
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={['/marketplace']}>
+          <TooltipProvider>
+            <SidebarProvider>
+              <NavigationContent
+                navigation={[home]}
+                activeScope={[home, store]}
+              />
+              <NavigationContent
+                navigation={[store]}
+                activeScope={[home, store]}
+              />
+            </SidebarProvider>
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
+    });
+    const current = container.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent).toContain('Marketplace');
+  });
+});

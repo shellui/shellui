@@ -24,9 +24,12 @@ const isGroup = (item: NavigationItem | NavigationGroup): item is NavigationGrou
 
 export function NavigationContent({
   navigation,
+  activeScope,
   trailing,
 }: {
   navigation: (NavigationItem | NavigationGroup)[];
+  /** Every item in the sidebar. The current route is picked from all of them, so only one is selected. */
+  activeScope?: (NavigationItem | NavigationGroup)[];
   /** Appended as the last item in the final menu so spacing matches the stack (e.g. avatar). */
   trailing?: ReactNode;
 }) {
@@ -68,7 +71,10 @@ export function NavigationContent({
     });
   };
 
-  const flatItems = useMemo(() => flattenNavigationItems(navigation), [navigation]);
+  const flatItems = useMemo(
+    () => flattenNavigationItems(activeScope ?? navigation),
+    [activeScope, navigation],
+  );
   const activePathPrefix = useMemo(
     () => getActivePathPrefix(location.pathname, flatItems),
     [location.pathname, flatItems],

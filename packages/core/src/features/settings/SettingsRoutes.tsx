@@ -10,7 +10,6 @@ import {
   HardDriveIcon,
   SparklesIcon,
   McpAgentsIcon,
-  StoreIcon,
 } from './SettingsIcons';
 import { Appearance } from './components/Appearance';
 import { LanguageAndRegion } from './components/LanguageAndRegion';
@@ -24,7 +23,6 @@ import { Storage } from './components/Storage';
 import { Ai } from './components/Ai';
 import { McpAgents } from './components/McpAgents';
 import { CustomizeNavigation } from './components/navigationEditor/NavigationEditor';
-import { MarketplaceApps } from './components/MarketplaceApps';
 import { isTauri } from '../../service-worker/register';
 
 export const createSettingsRoutes = (t: (key: string) => string) => [
@@ -69,12 +67,6 @@ export const createSettingsRoutes = (t: (key: string) => string) => [
     icon: PackageIcon,
     path: 'navigation',
     element: <CustomizeNavigation />,
-  },
-  {
-    name: t('routes.marketplace'),
-    icon: StoreIcon,
-    path: 'marketplace',
-    element: <MarketplaceApps />,
   },
   {
     name: t('routes.updateApp'),
