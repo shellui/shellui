@@ -18,7 +18,7 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
-## [0.9.2] - 2026-12-03
+## [Unreleased]
 
 ### ✨ Feature
 
@@ -30,6 +30,11 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 - Settings sent to first-party frames include `marketplace` (`url`, `apiUrl`) when Shellui Marketplace is on, so Admin can show its Marketplace section. Third-party apps and the desktop app get `null`.
 - SDK: `shellui.marketplace.pinApp(appId, pinned)` (`SHELLUI_MARKETPLACE_PIN`, marketplace frame only), and `source` and `pinned` on listed apps.
 - The CLI adds the marketplace API origin to the shell CSP `connect-src` when `marketplace` is on.
+
+## [0.9.2] - 2026-12-03
+
+### ✨ Feature
+
 - New navigation item option `canUpdateSettings`. An app that sets it to `true` can change appearance, language and layout only. Other fields stay as they are. Installed marketplace apps never can.
 
 ### 🐛 Bug Fixes
