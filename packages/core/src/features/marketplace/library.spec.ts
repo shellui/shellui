@@ -18,6 +18,11 @@ describe('companyPathMoves', () => {
     expect([...moves]).toEqual([['crm', 'app/crm']]);
   });
 
+  it('does not map a -2 suffix from an old path collision', () => {
+    // `app/crm` would have been `crm-2` when the config already had `crm`. Those keys stay put.
+    expect(companyPathMoves([app('app/crm')], new Set(['crm'])).size).toBe(0);
+  });
+
   it('skips a record outside `app/`', () => {
     expect(companyPathMoves([app('crm'), app('app/')], new Set()).size).toBe(0);
   });

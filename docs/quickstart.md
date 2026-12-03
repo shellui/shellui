@@ -4,7 +4,7 @@ sidebar_label: Create a Project
 description: 'Run shellui init, start the development server, and build a production shell with an optional colocated iframe app.'
 ---
 
-Create a Shellui project with the CLI, start the host, and build static files to `dist/web/`. You need Node.js 22.12 or later, and a working [CLI install](/installation) of Shellui 0.9.4.
+Create a Shellui project with the CLI, start the host, and build static files to `dist/web/`. You need Node.js 22.12 or later, and a working [CLI install](/installation) of Shellui 0.9.5.
 
 ## Scaffold with shellui init
 
