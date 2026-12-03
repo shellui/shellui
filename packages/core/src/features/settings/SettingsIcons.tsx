@@ -1,3 +1,5 @@
+import { StoreIcon as LucideStoreIcon } from '../layouts/sidebar/SidebarIcons';
+
 // Simple icon components (since we don't have lucide-react)
 export const MenuIcon = () => (
   <svg
@@ -550,3 +552,5 @@ export const FileTextIcon = () => (
     <path d="M10 9H8" />
   </svg>
 );
+
+export const StoreIcon = () => <LucideStoreIcon className="size-4" />;

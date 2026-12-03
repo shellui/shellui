@@ -189,7 +189,13 @@
       "storage": "Storage",
       "ai": "AI",
       "auth": "Sign-in"
-    }
+    },
+    "installed": "{{name}} installed. Pinned to your sidebar.",
+    "open": "Open",
+    "unpin": "Unpin from sidebar",
+    "unpinApp": "Unpin {{name}} from sidebar",
+    "unpinned": "{{name}} unpinned.",
+    "undo": "Undo"
   },
   "windows": {
     "applications": "Applications",

@@ -142,8 +142,38 @@ function resetServer() {
   });
 }
 
+/** What marketplace-service answers: the company library and the install check. */
+const service = {
+  library: { enabled: true, admin: false, companyApps: [] as unknown[] },
+  installStatus: 200,
+  calls: [] as string[],
+};
+
+function resetService() {
+  Object.assign(service, {
+    library: { enabled: true, admin: false, companyApps: [] },
+    installStatus: 200,
+    calls: [],
+  });
+}
+
+function marketplaceService(url: string, init?: RequestInit): Response {
+  const path = url.replace('https://api.marketplace.example', '');
+  service.calls.push(`${init?.method ?? 'GET'} ${path}`);
+  if (path === '/api/library') {
+    return new Response(JSON.stringify(service.library), { status: 200 });
+  }
+  if (path.endsWith('/install') && service.installStatus === 403) {
+    return new Response(JSON.stringify({ detail: 'marketplace_disabled' }), { status: 403 });
+  }
+  return new Response(JSON.stringify({ ok: true }), { status: 200 });
+}
+
 function installFakeServer() {
-  vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (String(url).startsWith('https://api.marketplace.example')) {
+      return marketplaceService(String(url), init);
+    }
     const method = init?.method ?? 'GET';
     server.calls.push(method);
     const headers = (init?.headers ?? {}) as Record<string, string>;
@@ -304,6 +334,7 @@ beforeEach(() => {
   page.config = makeConfig('localStorage');
   page.session = null;
   resetServer();
+  resetService();
   localStorage.clear();
   sessionStorage.clear();
   vi.spyOn(shellui, 'addMessageListener').mockImplementation(((type: string, handler: never) => {
@@ -316,8 +347,9 @@ beforeEach(() => {
   }) => {
     replies.push({ type: message.type, payload: message.payload });
   }) as never);
-  vi.spyOn(shellui, 'toast').mockImplementation(((options?: { title?: string }) => {
-    toasts.push(String(options?.title ?? ''));
+  vi.spyOn(shellui, 'toast').mockImplementation(((options?: { title?: string; type?: string }) => {
+    // Warnings only. The install confirmation toast is checked in its own test.
+    if (options?.type !== 'success') toasts.push(String(options?.title ?? ''));
   }) as never);
   watchRenderWrites();
   container = document.createElement('div');
@@ -1654,5 +1686,113 @@ describe('NavigationProvider loading state on an account switch', () => {
 
     expect(results).toHaveLength(1);
     expect(await results[0]).toEqual({ ok: false, error: 'layout_loading' });
+  });
+});
+
+describe('NavigationProvider library: pins and company apps', () => {
+  const companyApp = {
+    slug: 'crm',
+    name: 'Team CRM',
+    capabilities: ['ui'],
+    navigation: { label: 'Team CRM', path: 'crm', url: 'https://crm.example/' },
+  };
+
+  async function mountSignedIn() {
+    page.config = makeConfig('api');
+    page.session = { accessToken: 'token', userId: 'u1' };
+    installFakeServer();
+    mount();
+    await flush();
+    await flush();
+  }
+
+  it('pins a new install, says so, and keeps an unpinned app routable', async () => {
+    const titles: string[] = [];
+    await mountSignedIn();
+    vi.mocked(shellui.toast).mockImplementation(((options?: { title?: string }) => {
+      titles.push(String(options?.title ?? ''));
+    }) as never);
+    await requestInstall('notes', ['ui']);
+    await confirmInstall();
+    expect(service.calls).toContain('POST /api/apps/notes/install');
+    expect(titles).toEqual(['App notes installed. Pinned to your sidebar.']);
+    expect(api.libraryApps).toMatchObject([{ id: 'notes', source: 'user', pinned: true }]);
+
+    expect(await run(() => api.setAppPinned('notes', false))).toEqual({ ok: true });
+    expect(server.overlay).toMatchObject({ pinnedPaths: [] });
+    expect(hiddenPaths).toContain('notes');
+    expect(api.libraryApps[0].pinned).toBe(false);
+
+    await run(() => api.setAppPinned('notes', true));
+    expect(server.overlay).toMatchObject({ pinnedPaths: ['notes'] });
+    expect(hiddenPaths).not.toContain('notes');
+  });
+
+  it('shows every app from a layout saved before pins', async () => {
+    await mountSignedIn();
+    await requestInstall('notes', ['ui']);
+    await confirmInstall();
+    expect(server.overlay).not.toHaveProperty('pinnedPaths');
+    expect(api.libraryApps[0].pinned).toBe(true);
+  });
+
+  it('refuses an install when the company turned member installs off', async () => {
+    service.library = { enabled: false, admin: false, companyApps: [] };
+    await mountSignedIn();
+    dialog.props = null;
+    await requestInstall('notes', ['ui']);
+    expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'marketplace_disabled' });
+    expect(dialog.props?.summary ?? null).toBeNull();
+  });
+
+  it('saves nothing when the service refuses the install', async () => {
+    await mountSignedIn();
+    service.installStatus = 403;
+    await requestInstall('notes', ['ui']);
+    await confirmInstall();
+    expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'marketplace_disabled' });
+    expect(api.installedApps).toEqual([]);
+    expect(server.overlay).toBeNull();
+  });
+
+  it('runs company apps as third-party, lets people unpin them, never uninstall them', async () => {
+    service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+    await mountSignedIn();
+    expect(api.libraryApps).toMatchObject([
+      { id: 'crm', source: 'company', pinned: true, thirdParty: true },
+    ]);
+    expect(api.libraryApps[0].capabilities.sort()).toEqual(['locale', 'theme', 'ui']);
+    expect(shellui.frameRegistry.getCapabilityGrant('https://crm.example')?.thirdParty).toBe(true);
+
+    expect(await run(() => api.uninstallApp('crm'))).toEqual({ ok: false, error: 'company_app' });
+
+    await run(() => api.setAppPinned('crm', false));
+    expect(server.overlay).toMatchObject({ hiddenPaths: ['crm'] });
+    expect(hiddenPaths).toContain('crm');
+    expect(api.libraryApps[0].pinned).toBe(false);
+  });
+
+  it('lists source and pin state to the marketplace frame', async () => {
+    service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+    await mountSignedIn();
+    await act(async () => {
+      handlers.get('SHELLUI_MARKETPLACE_LIST')?.(
+        { type: 'SHELLUI_MARKETPLACE_LIST', payload: { id: 'l1' } } as ShellUIMessage,
+        { origin: MARKETPLACE } as MessageEvent,
+      );
+      handlers.get('SHELLUI_MARKETPLACE_PIN')?.(
+        {
+          type: 'SHELLUI_MARKETPLACE_PIN',
+          payload: { id: 'p1', appId: 'crm', pinned: false },
+        } as ShellUIMessage,
+        { origin: 'https://evil.example' } as MessageEvent,
+      );
+    });
+    await flush();
+    const list = replies.find((entry) => entry.type === 'SHELLUI_MARKETPLACE_LIST_RESULT');
+    expect(list?.payload.apps).toMatchObject([{ id: 'crm', source: 'company', pinned: true }]);
+    // A pin from any other origin is ignored.
+    expect(replies.some((entry) => entry.type === 'SHELLUI_MARKETPLACE_PIN_RESULT')).toBe(false);
+    expect(api.libraryApps[0].pinned).toBe(true);
   });
 });

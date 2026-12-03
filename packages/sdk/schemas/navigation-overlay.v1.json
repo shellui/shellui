@@ -25,6 +25,13 @@
       "items": { "type": "string", "minLength": 1, "maxLength": 200 },
       "uniqueItems": true
     },
+    "pinnedPaths": {
+      "type": "array",
+      "description": "Installed app paths shown in the sidebar. Missing means every installed app is shown.",
+      "maxItems": 100,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "uniqueItems": true
+    },
     "updatedAt": {
       "type": "string",
       "description": "ISO-8601 timestamp with a timezone. The identity API overwrites this with the server time on write.",

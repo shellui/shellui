@@ -19,6 +19,7 @@ export const OVERLAY_LIMITS = {
   maxApps: 100,
   maxOrder: 200,
   maxHiddenPaths: 200,
+  maxPinnedPaths: 100,
   maxIdLength: 64,
   maxNameLength: 120,
   maxUrlLength: 2048,
@@ -68,6 +69,11 @@ export interface NavigationOverlayShape<App = InstalledAppRecordShape> {
   installedApps: App[];
   order: string[];
   hiddenPaths: string[];
+  /**
+   * Installed apps shown in the sidebar. Missing means every installed app is shown, which is
+   * how a layout saved before pins existed reads. Company apps are shown unless hidden.
+   */
+  pinnedPaths?: string[];
   updatedAt: string;
 }
 
@@ -110,7 +116,14 @@ const APP_KEYS = new Set([
   'installedAt',
   'updatedAt',
 ]);
-const DOCUMENT_KEYS = new Set(['version', 'installedApps', 'order', 'hiddenPaths', 'updatedAt']);
+const DOCUMENT_KEYS = new Set([
+  'version',
+  'installedApps',
+  'order',
+  'hiddenPaths',
+  'pinnedPaths',
+  'updatedAt',
+]);
 const KNOWN_CAPABILITIES = new Set<string>(APP_CAPABILITIES);
 const STORED_CAPABILITIES = new Set<string>(THIRD_PARTY_CAPABILITIES);
 
@@ -382,7 +395,13 @@ export function validateNavigationOverlay(
 
   const order = boundedStrings(payload.order, OVERLAY_LIMITS.maxOrder);
   const hiddenPaths = boundedStrings(payload.hiddenPaths, OVERLAY_LIMITS.maxHiddenPaths);
-  if (options.strict && (!order || !hiddenPaths)) return { ok: false, error: 'invalid_request' };
+  const pinnedPaths =
+    payload.pinnedPaths === undefined
+      ? undefined
+      : boundedStrings(payload.pinnedPaths, OVERLAY_LIMITS.maxPinnedPaths);
+  if (options.strict && (!order || !hiddenPaths || pinnedPaths === null)) {
+    return { ok: false, error: 'invalid_request' };
+  }
 
   const installedApps: InstalledAppRecordShape[] = [];
   const ids = new Set<string>();
@@ -410,6 +429,8 @@ export function validateNavigationOverlay(
       installedApps,
       order: order ?? [],
       hiddenPaths: hiddenPaths ?? [],
+      // A bad list reads as no pins at all, so nothing shows that the person did not pin.
+      ...(pinnedPaths === undefined ? {} : { pinnedPaths: pinnedPaths ?? [] }),
       updatedAt,
     },
   };

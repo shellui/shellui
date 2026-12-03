@@ -146,3 +146,19 @@ describe('production theme script hash', () => {
     }
   }, 30_000);
 });
+
+describe('marketplace api in connect-src', () => {
+  it('allows the default API when marketplace is on', () => {
+    const headers = resolveShellCspHeaders({ marketplace: true });
+    expect(headers['Content-Security-Policy-Report-Only']).toContain(
+      'https://api.marketplace.shellui.com',
+    );
+  });
+
+  it('allows a configured API and nothing when marketplace is off', () => {
+    const on = resolveShellCspHeaders({ marketplace: { apiUrl: 'https://mkt.example.com/x' } });
+    expect(on['Content-Security-Policy-Report-Only']).toContain('https://mkt.example.com');
+    const off = resolveShellCspHeaders({});
+    expect(off['Content-Security-Policy-Report-Only']).not.toContain('marketplace');
+  });
+});

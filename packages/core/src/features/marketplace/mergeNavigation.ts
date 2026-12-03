@@ -1,6 +1,10 @@
 import { isReservedAppPath } from '@shellui/sdk';
 import type { NavigationGroup, NavigationItem } from '../config/types';
-import { MARKETPLACE_NAV_LABEL, MARKETPLACE_NAV_PATH } from './normalizeMarketplaceConfig';
+import {
+  MARKETPLACE_NAV_ICON,
+  MARKETPLACE_NAV_LABEL,
+  MARKETPLACE_NAV_PATH,
+} from './normalizeMarketplaceConfig';
 import type { InstalledAppRecord, NavigationOverlay } from './overlay';
 import { isUnsafeNavIconSrc } from './icons';
 
@@ -9,6 +13,8 @@ export function createMarketplaceNavigationItem(url: string): NavigationItem {
     label: MARKETPLACE_NAV_LABEL,
     path: MARKETPLACE_NAV_PATH,
     url,
+    icon: MARKETPLACE_NAV_ICON,
+    position: 'end',
     locked: true,
   };
 }
@@ -75,7 +81,9 @@ export function installedAppNavigationItem(app: InstalledAppRecord): NavigationI
 /**
  * Merge build-time navigation with a runtime overlay.
  * Locked items stay visible. Installed apps never receive `safeForAuthToken`, `canUpdateSettings` or `childFrames`.
- * The marketplace route is appended when that path is unused.
+ * The marketplace route goes before Settings in the bottom section when that path is unused.
+ * Installed apps show when pinned (every one, for a layout saved before pins). Company apps
+ * show unless the person hid them.
  * An installed app on a reserved core path is skipped, so `/admin`, `/__settings` and the
  * other core routes always stay with the shell, whatever a stored layout says.
  */
@@ -84,6 +92,7 @@ export function mergeNavigationOverlay(
   overlay: NavigationOverlay | null | undefined,
   marketplaceItem?: NavigationItem | null,
   reservedPaths?: Iterable<string>,
+  companyApps?: readonly InstalledAppRecord[],
 ): NavigationEntry[] {
   const base = cloneNavigation(navigation ?? []);
   const hidden = new Set(overlay?.hiddenPaths ?? []);
@@ -102,14 +111,40 @@ export function mergeNavigationOverlay(
   });
 
   if (marketplaceItem && !staticPaths.has(marketplaceItem.path)) {
-    withHidden.push({ ...marketplaceItem, locked: true });
+    // Bottom section, right before Settings (or last when there is no Settings item).
+    const settings = withHidden.findIndex((entry) => !isGroup(entry) && entry.path === 'settings');
+    const item = { ...marketplaceItem, locked: true };
+    if (settings === -1) withHidden.push(item);
+    else withHidden.splice(settings, 0, item);
     staticPaths.add(marketplaceItem.path);
   }
 
+  // New installs land in the `Applications` group when the config has one.
+  const applications = withHidden.find(
+    (entry): entry is NavigationGroup =>
+      isGroup(entry) &&
+      (typeof entry.title === 'string' ? entry.title : entry.title.en) === 'Applications',
+  );
+  const pinned = overlay?.pinnedPaths ? new Set(overlay.pinnedPaths) : null;
   const reserved = [...(reservedPaths ?? [])];
-  for (const app of overlay?.installedApps ?? []) {
+  const userIds = new Set((overlay?.installedApps ?? []).map((app) => app.id));
+  const apps = [
+    ...(overlay?.installedApps ?? []).map((app) => ({
+      app,
+      shown: !pinned || pinned.has(app.path),
+    })),
+    // Company apps are pinned unless the person unpinned them (hidden paths).
+    ...(companyApps ?? [])
+      .filter((app) => !userIds.has(app.id))
+      .map((app) => ({ app, shown: !hidden.has(app.path) })),
+  ];
+  for (const { app, shown } of apps) {
     if (!app.path || staticPaths.has(app.path) || isReservedAppPath(app.path, reserved)) continue;
-    withHidden.push(installedAppNavigationItem(app));
+    // An unpinned app keeps its route (My applications opens it) but leaves the sidebar.
+    const item = installedAppNavigationItem(app);
+    const entry = shown ? item : { ...item, hidden: true };
+    if (applications) applications.items.push(entry);
+    else withHidden.push(entry);
     staticPaths.add(app.path);
   }
 

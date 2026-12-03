@@ -189,7 +189,13 @@
       "storage": "Stockage",
       "ai": "IA",
       "auth": "Connexion"
-    }
+    },
+    "installed": "{{name}} installé. Épinglé à votre barre latérale.",
+    "open": "Ouvrir",
+    "unpin": "Désépingler de la barre latérale",
+    "unpinApp": "Désépingler {{name}} de la barre latérale",
+    "unpinned": "{{name}} désépinglé.",
+    "undo": "Annuler"
   },
   "windows": {
     "applications": "Applications",
