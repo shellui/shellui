@@ -35,7 +35,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 ### 🐛 Bug Fixes
 
 - A locked item inside a normal navigation group stays in that group when the group is listed or removed in the overlay, instead of moving to the top level.
-- Custom sections stay above the bottom of the sidebar. The end group and the Marketplace item keep the place the config gave them.
+- Custom sections stay above the bottom of the sidebar. The end group and the Marketplace item keep the place the config gave them. Unlocked items after the end group, such as installed apps, stay sortable and can join a section.
 
 ## [0.9.2] - 2026-12-03
 

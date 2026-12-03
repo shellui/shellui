@@ -71,23 +71,33 @@ function rankOf(entry: NavigationEntry, order: ReadonlyMap<string, number>): num
 }
 
 /**
- * The bottom of the sidebar: the first `position: "end"` group and everything after it,
- * or the trailing locked items when there is no end group (the Marketplace item).
+ * The bottom of the sidebar: each `position: "end"` group, plus locked items that sit with
+ * them (the Marketplace item). Unlocked items after the end group, such as installed apps,
+ * stay in the start of the list so they can move and join a section.
+ * When there is no end group, the trailing locked items are the bottom.
  */
 function splitBottom(entries: NavigationEntry[]): {
   start: NavigationEntry[];
   bottom: NavigationEntry[];
 } {
-  let at = entries.findIndex((entry) => isGroup(entry) && entry.position === 'end');
-  if (at < 0) {
-    at = entries.length;
+  const endAt = entries.findIndex((entry) => isGroup(entry) && entry.position === 'end');
+  if (endAt < 0) {
+    let at = entries.length;
     while (at > 0) {
       const last = entries[at - 1];
       if (isGroup(last) || last.locked !== true) break;
       at -= 1;
     }
+    return { start: entries.slice(0, at), bottom: entries.slice(at) };
   }
-  return { start: entries.slice(0, at), bottom: entries.slice(at) };
+  const start: NavigationEntry[] = [];
+  const bottom: NavigationEntry[] = [];
+  entries.forEach((entry, index) => {
+    const inBottom =
+      index >= endAt && (isGroup(entry) ? entry.position === 'end' : entry.locked === true);
+    (inBottom ? bottom : start).push(entry);
+  });
+  return { start, bottom };
 }
 
 /** Sort by `order`. Locked items and the bottom of the sidebar keep the place the config gave them. */

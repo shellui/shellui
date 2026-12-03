@@ -6,7 +6,7 @@ import {
   type NavigationEntry,
 } from './mergeNavigation';
 import { layoutFromNavigation, layoutToFields, moveItem, addSection } from './navigationLayout';
-import { emptyNavigationOverlay, type NavigationOverlay } from './overlay';
+import { emptyNavigationOverlay, type InstalledAppRecord, type NavigationOverlay } from './overlay';
 
 const item = (path: string, extra: Partial<NavigationItem> = {}): NavigationItem => ({
   label: path,
@@ -195,6 +195,46 @@ describe('custom sections stay above the bottom of the sidebar', () => {
       'key' in entry ? entry.key : 'path' in entry ? entry.path : '',
     );
     expect(keys.indexOf('custom:work')).toBeLessThan(keys.indexOf('marketplace'));
+    expect(keys[keys.length - 1]).toBe('marketplace');
+  });
+});
+
+describe('an installed app after the end group', () => {
+  const installed: InstalledAppRecord = {
+    id: 'notes',
+    name: 'Notes',
+    origin: 'https://notes.example',
+    url: 'https://notes.example/app/',
+    path: 'notes',
+    thirdParty: true as const,
+    capabilities: ['theme', 'locale'] as InstalledAppRecord['capabilities'],
+    installedAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  const withApp = (extra: Partial<NavigationOverlay> = {}) =>
+    merge({ installedApps: [installed], ...extra });
+  const keysOf = (entries: NavigationEntry[]) =>
+    entries.map((entry) => ('key' in entry ? entry.key : 'path' in entry ? entry.path : ''));
+
+  it('stays sortable and can sit above the end group', () => {
+    const merged = withApp({ order: ['notes', 'group:main'] });
+    const keys = keysOf(merged);
+    expect(keys.indexOf('notes')).toBeLessThan(keys.indexOf('group:main'));
+    expect(keys.indexOf('group:main')).toBeLessThan(keys.indexOf('group:footer'));
+    expect(keys.indexOf('group:footer')).toBeLessThan(keys.indexOf('marketplace'));
+    expect(keys[keys.length - 2]).toBe('group:footer');
+    expect(keys[keys.length - 1]).toBe('marketplace');
+  });
+
+  it('can join a section, while the end group and Marketplace keep their place', () => {
+    const merged = withApp({
+      sections: [{ id: 'custom:work', title: 'Work', paths: ['notes'] }],
+    });
+    expect(find(merged, 'custom:work')?.items.map((i) => i.path)).toEqual(['notes']);
+    const keys = keysOf(merged);
+    expect(keys.indexOf('custom:work')).toBeLessThan(keys.indexOf('group:footer'));
+    expect(keys.indexOf('group:footer')).toBeLessThan(keys.indexOf('marketplace'));
+    expect(keys[keys.length - 2]).toBe('group:footer');
     expect(keys[keys.length - 1]).toBe('marketplace');
   });
 });
