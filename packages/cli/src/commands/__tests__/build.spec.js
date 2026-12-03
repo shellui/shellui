@@ -5,7 +5,11 @@ import {
   rewriteRelativeAssetDepth,
   getMaterializedRoutePaths,
   getShellBuiltinRoutePaths,
+  marketplaceMaterializedPath,
+  shouldWriteMaterializedIndex,
 } from '../build.js';
+import fs from 'node:fs';
+import os from 'node:os';
 
 const corePackagePath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -84,8 +88,45 @@ describe('getMaterializedRoutePaths', () => {
 
   test('includes marketplace when the config turns it on, so a direct link is not a 404', () => {
     expect(getMaterializedRoutePaths([], corePackagePath, {})).not.toContain('marketplace');
+    expect(getMaterializedRoutePaths([], corePackagePath, { marketplace: false })).not.toContain(
+      'marketplace',
+    );
+    expect(getMaterializedRoutePaths([], corePackagePath, { marketplace: 'yes' })).not.toContain(
+      'marketplace',
+    );
+    expect(getMaterializedRoutePaths([], corePackagePath, { marketplace: 1 })).not.toContain(
+      'marketplace',
+    );
+    expect(getMaterializedRoutePaths([], corePackagePath, { marketplace: [] })).not.toContain(
+      'marketplace',
+    );
+    expect(getMaterializedRoutePaths([], corePackagePath, { marketplace: true })).toContain(
+      'marketplace',
+    );
     expect(
       getMaterializedRoutePaths([], corePackagePath, { marketplace: { url: 'https://m.example' } }),
     ).toContain('marketplace');
+  });
+});
+
+describe('marketplaceMaterializedPath', () => {
+  test('accepts only true or a plain object', () => {
+    expect(marketplaceMaterializedPath(true)).toBe('marketplace');
+    expect(marketplaceMaterializedPath({ apiUrl: 'https://api.example' })).toBe('marketplace');
+    expect(marketplaceMaterializedPath(false)).toBeNull();
+    expect(marketplaceMaterializedPath(undefined)).toBeNull();
+    expect(marketplaceMaterializedPath('https://marketplace.shellui.com')).toBeNull();
+  });
+});
+
+describe('shouldWriteMaterializedIndex', () => {
+  test('does not overwrite a file already in dist, such as one from static/', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellui-build-'));
+    const file = path.join(dir, 'marketplace', 'index.html');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, 'custom');
+    expect(shouldWriteMaterializedIndex(file)).toBe(false);
+    expect(shouldWriteMaterializedIndex(path.join(dir, 'missing', 'index.html'))).toBe(true);
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });

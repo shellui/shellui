@@ -236,7 +236,7 @@ export function CustomizeNavigation() {
       description: t('customizeNavigation.deleteSectionConfirm.description', {
         count: section.items.length,
       }),
-      mode: 'okCancel',
+      mode: 'delete',
       okLabel: t('customizeNavigation.deleteSection'),
       cancelLabel: t('customizeNavigation.resetConfirm.cancel'),
       onOk: remove,

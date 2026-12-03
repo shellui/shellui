@@ -23,12 +23,13 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 ### 🚨 Changed
 
 - Settings > Preferences > **Marketplace** is gone. Installed apps, pins and uninstall are on the **My applications** tab of the Marketplace page.
-- Navigation editor: confirm dialogs are wider and the delete-section dialog no longer uses a trash icon. Locked rows show a lock and **Locked**, with the explanation in a tooltip. The grip and menu buttons, **Saved** and **Undo** have more contrast, and row borders are stronger in dark mode. The dark dialog backdrop is lighter.
+- Navigation editor: confirm dialogs are wider. Locked rows show a lock and **Locked**, with the explanation in a tooltip. The grip and menu buttons, **Saved** and **Undo** have more contrast, and row borders are stronger in dark mode. The dark dialog backdrop is lighter.
 - Copy: "Move out of section", "Language and region", "Color theme", and the Navigation intro no longer ends with a sentence about theme and language.
 
 ### 🐛 Bug Fixes
 
-- `shellui build` creates `marketplace/index.html` when `marketplace` is configured, so a direct link to the Marketplace on a static host is a 200 and not the host's 404 page.
+- `shellui build` creates `marketplace/index.html` when `marketplace` is `true` or a config object, so a direct link to the Marketplace on a static host is a 200 and not the host's 404 page. It does not overwrite a file already in `static/marketplace/index.html`. Other truthy values are ignored.
+- The delete-section dialog uses the destructive confirm again.
 - The sidebar selects only the current route. Home no longer stays selected while Marketplace or another bottom item is open.
 - Add section scrolls the new section into view and focuses its title.
 
