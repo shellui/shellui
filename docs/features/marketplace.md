@@ -66,6 +66,8 @@ Signed in, the shell reports each install to `POST {marketplace.apiUrl}/api/apps
 
 The CLI adds the `marketplace.apiUrl` origin to the shell CSP `connect-src`.
 
+Admin reads `settings.marketplace.apiUrl`, which the shell sends to first-party frames only, and shows a Marketplace section where company admins turn member installs on or off and choose company apps.
+
 ## Settings > Marketplace
 
 Under Preferences, **Marketplace** lists installed apps with where each came from (installed by you, or set by your admin). Each has a sidebar switch. Your own apps can be uninstalled after a confirmation; company apps cannot.

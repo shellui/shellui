@@ -27,6 +27,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 - Company apps. A signed-in shell reads `GET {marketplace.apiUrl}/api/library` and runs the apps an admin installed for the company as third-party apps, pinned unless the person hides them. People cannot uninstall them (`company_app`).
 - Install check. Signed in, the shell reports the install to `POST {marketplace.apiUrl}/api/apps/<id>/install` before saving it and refuses it with `marketplace_disabled` when the company turned member installs off.
 - Settings > Preferences > **Marketplace** lists installed apps with where each came from (installed by you, set by your admin), a sidebar switch, and uninstall for your own apps.
+- Settings sent to first-party frames include `marketplace` (`url`, `apiUrl`) when Shellui Marketplace is on, so Admin can show its Marketplace section. Third-party apps and the desktop app get `null`.
 - SDK: `shellui.marketplace.pinApp(appId, pinned)` (`SHELLUI_MARKETPLACE_PIN`, marketplace frame only), and `source` and `pinned` on listed apps.
 - The CLI adds the marketplace API origin to the shell CSP `connect-src` when `marketplace` is on.
 - New navigation item option `canUpdateSettings`. An app that sets it to `true` can change appearance, language and layout only. Other fields stay as they are. Installed marketplace apps never can.

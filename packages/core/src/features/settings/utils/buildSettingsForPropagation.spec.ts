@@ -835,3 +835,29 @@ describe('settings for an installed third-party app', () => {
     expect(build(true).ai?.ollamaEnabled).toBe(false);
   });
 });
+
+describe('buildSettingsForPropagation marketplace', () => {
+  const config = {
+    title: 'Shell',
+    navigation: [],
+    marketplace: { url: 'https://mkt.example/', apiUrl: 'https://api.mkt.example/' },
+  } as unknown as ShellUIConfig;
+
+  it('sends the marketplace URLs to first-party frames such as admin', () => {
+    expect(buildSettingsForPropagation(baseSettings, config, 'en').marketplace).toEqual({
+      url: 'https://mkt.example',
+      apiUrl: 'https://api.mkt.example',
+    });
+    expect(
+      buildSettingsForPropagation(baseSettings, { title: 'Shell' } as ShellUIConfig, 'en')
+        .marketplace,
+    ).toBeNull();
+  });
+
+  it('never sends them to a third-party app', () => {
+    const settings = buildSettingsForPropagation(baseSettings, config, 'en', {
+      thirdParty: { ai: false },
+    });
+    expect(settings.marketplace).toBeNull();
+  });
+});

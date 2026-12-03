@@ -103,6 +103,7 @@ export type {
   SettingsAdministrationNavigationItem,
   SettingsStorage,
   SettingsHosting,
+  SettingsMarketplace,
   SettingsEmail,
   SettingsAiService,
   ThemeColorsMode,

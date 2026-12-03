@@ -13,6 +13,7 @@ import type {
   ShellUIConfig,
   StorageConfig,
 } from '../../config/types';
+import { normalizeMarketplaceConfig } from '../../marketplace/normalizeMarketplaceConfig';
 import { flattenNavigationItems } from './flattenNavigationItems';
 import { getAvailableThemesForSettings } from './getAvailableThemesForSettings';
 import { getResolvedAppearanceForSettings } from './getResolvedAppearanceForSettings';
@@ -51,6 +52,11 @@ const propagateHosting = (hosting: HostingConfig | null | undefined): SettingsHo
     ...(app ? { app } : {}),
     ...(hosting?.showInAdmin === false ? { showInAdmin: false } : {}),
   };
+};
+
+const propagateMarketplace = (config: ShellUIConfig | undefined): Settings['marketplace'] => {
+  const marketplace = normalizeMarketplaceConfig(config?.marketplace);
+  return marketplace ? { url: marketplace.url, apiUrl: marketplace.apiUrl } : null;
 };
 
 /** Normalized AI service base URL from config, or null when unset or blank. */
@@ -113,6 +119,7 @@ const buildThirdPartySettings = (
     administration: null,
     storage: null,
     hosting: null,
+    marketplace: null,
     email: null,
     aiService: null,
   };
@@ -235,6 +242,7 @@ export const buildSettingsForPropagation = (
     ...result,
     storage: propagateStorage(storageSource),
     hosting: propagateHosting(hostingSource),
+    marketplace: propagateMarketplace(config),
     email: propagateEmail(emailSource),
     aiService: propagateAiService(aiServiceSource),
   };
