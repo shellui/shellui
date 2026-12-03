@@ -195,7 +195,9 @@
     "unpin": "Unpin from sidebar",
     "unpinApp": "Unpin {{name}} from sidebar",
     "unpinned": "{{name}} unpinned.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "installWhere": "It appears in your sidebar and in My applications.",
+    "notShellui": "This app is not published by Shellui."
   },
   "windows": {
     "applications": "Applications",
