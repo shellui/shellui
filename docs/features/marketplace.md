@@ -73,7 +73,7 @@ Signed in, the shell reports each install to `POST {marketplace.apiUrl}/api/apps
 
 The CLI adds the `marketplace.apiUrl` origin to the shell CSP `connect-src`.
 
-Admin reads `settings.marketplace.apiUrl`, which the shell sends to first-party frames only, and shows a Marketplace section where company admins turn member installs on or off and choose company apps.
+Admin reads `settings.marketplace.apiUrl`, which the shell sends only to shell-owned and admin top-level frames, and shows a Marketplace section where company admins choose whether this service records member installs and which company apps every member gets.
 
 ## Settings > Marketplace
 

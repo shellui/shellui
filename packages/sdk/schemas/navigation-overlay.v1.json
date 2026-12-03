@@ -25,13 +25,6 @@
       "items": { "type": "string", "minLength": 1, "maxLength": 200 },
       "uniqueItems": true
     },
-    "pinnedPaths": {
-      "type": "array",
-      "description": "Installed app paths shown in the sidebar. Missing means every installed app is shown.",
-      "maxItems": 100,
-      "items": { "type": "string", "minLength": 1, "maxLength": 200 },
-      "uniqueItems": true
-    },
     "titles": {
       "type": "object",
       "description": "Optional custom item titles keyed by item path.",
@@ -50,6 +43,13 @@
       "description": "Optional ids (group:<slug>) of shell config sections the person removed. Their items move out of any section.",
       "maxItems": 50,
       "items": { "type": "string", "pattern": "^group:[a-z0-9][a-z0-9._-]{0,62}$" },
+      "uniqueItems": true
+    },
+    "pinnedPaths": {
+      "type": "array",
+      "description": "Installed app paths shown in the sidebar. Missing means every installed app is shown.",
+      "maxItems": 100,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 },
       "uniqueItems": true
     },
     "updatedAt": {

@@ -160,6 +160,11 @@ export const buildSettingsForPropagation = (
     frameUuid?: string;
     /** The frame is an installed third-party app. It gets appearance, language, region, and layout only. */
     thirdParty?: { ai: boolean };
+    /**
+     * Send `marketplace` URLs only to shell-owned or admin frames (top-level).
+     * Child frames, configured foreign-origin apps, and third-party apps stay `null`.
+     */
+    includeMarketplace?: boolean;
   },
 ): Settings => {
   if (options?.thirdParty) {
@@ -242,7 +247,7 @@ export const buildSettingsForPropagation = (
     ...result,
     storage: propagateStorage(storageSource),
     hosting: propagateHosting(hostingSource),
-    marketplace: propagateMarketplace(config),
+    marketplace: options?.includeMarketplace ? propagateMarketplace(config) : null,
     email: propagateEmail(emailSource),
     aiService: propagateAiService(aiServiceSource),
   };
