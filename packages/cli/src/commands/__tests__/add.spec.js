@@ -107,7 +107,15 @@ describe('navigationItemFromCatalog', () => {
   });
 
   test('refuses a core shell path', () => {
-    for (const path of ['admin', 'files', 'Settings/profile', '__settings', 'legal']) {
+    for (const path of [
+      'admin',
+      'app',
+      'App/notes',
+      'files',
+      'Settings/profile',
+      '__settings',
+      'legal',
+    ]) {
       expect(navigationItemFromCatalog(catalog({ path })).ok).toBe(false);
     }
   });
@@ -202,8 +210,9 @@ describe('addAppCommand', () => {
 });
 
 describe('shared reserved paths', () => {
-  test('the CLI refuses the same first segments as the shell and identity', () => {
+  test('the CLI refuses the same first segments as the shell', () => {
     // The CLI keeps its own short copy so it needs no SDK at run time. This guards drift.
+    // Identity-service keeps a shorter list without `app`: it accepts `app/<id>` installs.
     expect([...RESERVED_NAV_SEGMENTS].sort()).toEqual([...RESERVED_PATH_SEGMENTS].sort());
   });
 });

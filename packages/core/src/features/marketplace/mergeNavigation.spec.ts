@@ -27,7 +27,7 @@ function app(partial: Partial<InstalledAppRecord> = {}): InstalledAppRecord {
     name: 'Notes',
     origin: 'https://notes.example',
     url: 'https://notes.example/app/',
-    path: 'notes',
+    path: 'app/notes',
     thirdParty: true,
     capabilities: ['theme', 'locale'],
     installedAt: '2026-01-01T00:00:00.000Z',
@@ -41,7 +41,7 @@ describe('mergeNavigationOverlay', () => {
     const overlay = {
       ...emptyNavigationOverlay('2026-01-02T00:00:00.000Z'),
       installedApps: [app()],
-      order: ['notes', 'home', 'docs', 'marketplace'],
+      order: ['app/notes', 'home', 'docs', 'marketplace'],
       hiddenPaths: ['home', 'docs'],
     };
     const merged = mergeNavigationOverlay(
@@ -51,7 +51,7 @@ describe('mergeNavigationOverlay', () => {
     );
     const paths = merged.map((entry) => ('path' in entry ? entry.path : ''));
     // Locked items ignore `order` and keep the place the config gave them.
-    expect(paths).toEqual(['notes', 'home', 'marketplace', 'docs']);
+    expect(paths).toEqual(['app/notes', 'home', 'marketplace', 'docs']);
     const homeItem = merged.find(
       (entry) => 'path' in entry && entry.path === 'home',
     ) as NavigationItem;
@@ -59,7 +59,7 @@ describe('mergeNavigationOverlay', () => {
       (entry) => 'path' in entry && entry.path === 'docs',
     ) as NavigationItem;
     const notesItem = merged.find(
-      (entry) => 'path' in entry && entry.path === 'notes',
+      (entry) => 'path' in entry && entry.path === 'app/notes',
     ) as NavigationItem;
     expect(homeItem.hidden).toBeUndefined();
     expect(homeItem.locked).toBe(true);
@@ -115,23 +115,27 @@ describe('mergeNavigationOverlay: Marketplace item, pins and company apps', () =
     const group = { title: 'Applications', items: [docs] };
     const overlay = {
       ...emptyNavigationOverlay(),
-      installedApps: [app(), app({ id: 'todo', path: 'todo', name: 'Todo' })],
-      pinnedPaths: ['todo'],
+      installedApps: [app(), app({ id: 'todo', path: 'app/todo', name: 'Todo' })],
+      pinnedPaths: ['app/todo'],
     };
     const merged = mergeNavigationOverlay([home, group], overlay, null);
     const apps = (merged[1] as { items: NavigationItem[] }).items;
     expect(apps.map((item) => [item.path, item.hidden === true])).toEqual([
       ['docs', false],
-      ['notes', true],
-      ['todo', false],
+      ['app/notes', true],
+      ['app/todo', false],
     ]);
   });
 
   it('shows company apps unless hidden, and never twice', () => {
-    const company = [app({ id: 'crm', path: 'crm', name: 'CRM' }), app()];
-    const overlay = { ...emptyNavigationOverlay(), installedApps: [app()], hiddenPaths: ['crm'] };
-    const merged = mergeNavigationOverlay([home], overlay, null, [], company);
-    expect(pathsOf(merged)).toEqual(['home', 'notes', 'crm']);
+    const company = [app({ id: 'crm', path: 'app/crm', name: 'CRM' }), app()];
+    const overlay = {
+      ...emptyNavigationOverlay(),
+      installedApps: [app()],
+      hiddenPaths: ['app/crm'],
+    };
+    const merged = mergeNavigationOverlay([home], overlay, null, company);
+    expect(pathsOf(merged)).toEqual(['home', 'app/notes', 'app/crm']);
     expect((merged[2] as NavigationItem).hidden).toBe(true);
     expect((merged[2] as NavigationItem).label).toEqual({
       en: 'CRM (third-party)',

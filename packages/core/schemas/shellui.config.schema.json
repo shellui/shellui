@@ -209,7 +209,9 @@
           ]
         },
         "path": {
-          "type": "string"
+          "type": "string",
+          "description": "Route of the item (`docs`). The first segment `app` is kept for installed apps.",
+          "pattern": "^(?!/*[Aa][Pp][Pp](/|$))"
         },
         "url": {
           "type": "string"

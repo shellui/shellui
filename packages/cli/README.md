@@ -14,7 +14,7 @@ Or as a project dev dependency:
 npm install --save-dev @shellui/cli
 ```
 
-Shellui **0.9.4** is the current stable release: `npm install -g @shellui/cli@0.9.4`.
+Shellui **0.9.5** is the current stable release: `npm install -g @shellui/cli@0.9.5`.
 
 ## Usage
 

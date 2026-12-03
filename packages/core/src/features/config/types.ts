@@ -23,6 +23,10 @@ export function normalizeLayoutType(layout: string | null | undefined): LayoutTy
 
 export interface NavigationItem {
   label: string | LocalizedString;
+  /**
+   * Route of the item (`docs`). The first segment `app` is kept for installed apps.
+   * @pattern ^(?!/*[Aa][Pp][Pp](/|$))
+   */
   path: string;
   url: string;
   icon?: string; // Path to SVG icon file (e.g., '/icons/book-open.svg')

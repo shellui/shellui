@@ -853,7 +853,6 @@
     "uninstall": "Uninstall",
     "reset": "Reset to default",
     "capabilityFor": "{{capability}} for {{name}}",
-    "hostOnly": "Sign-in and embedded frames stay on the host.",
     "reorder": "Reorder {{name}}",
     "itemTitle": "Title of {{name}}",
     "sectionTitle": "Name of section {{name}}",
@@ -883,6 +882,22 @@
     "notSaved": "Not saved.",
     "undo": "Undo",
     "dragInstructions": "Press Space to pick up. Use the arrow keys to move. Press Space to drop or Escape to cancel.",
-    "bottom": "Bottom of sidebar"
+    "bottom": "Bottom of sidebar",
+    "app": {
+      "source": "Source",
+      "permissions": "Permissions",
+      "permissionsHint": "What {{name}} may do in this shell. Sign-in and embedded frames always stay with the shell.",
+      "uninstallHint": "Removes it from your sidebar and from My applications.",
+      "capability": {
+        "ui": "Show toasts, dialogs, modals and drawers.",
+        "navigate": "Open other pages of this shell.",
+        "storage": "Read and save files in the storage you pick.",
+        "ai": "Send requests to the AI of this shell."
+      }
+    },
+    "uninstallConfirm": {
+      "title": "Uninstall {{name}}?",
+      "description": "{{name}} leaves your sidebar and My applications. You can install it again from Marketplace."
+    }
   }
 }

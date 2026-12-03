@@ -243,6 +243,17 @@ export function CustomizeNavigation() {
     });
   };
 
+  const confirmUninstall = (appId: string, name: string) => {
+    shellui.dialog({
+      title: t('customizeNavigation.uninstallConfirm.title', { name }),
+      description: t('customizeNavigation.uninstallConfirm.description', { name }),
+      mode: 'delete',
+      okLabel: t('customizeNavigation.uninstall'),
+      cancelLabel: t('customizeNavigation.resetConfirm.cancel'),
+      onOk: () => void nav.uninstallApp(appId),
+    });
+  };
+
   const renderItem = (path: string, container: string | null) => {
     const item = items.get(path);
     if (!item) return null;
@@ -283,7 +294,7 @@ export function CustomizeNavigation() {
               key: 'uninstall',
               label: t('customizeNavigation.uninstall'),
               separatorBefore: true,
-              onSelect: () => void nav.uninstallApp(installed.id),
+              onSelect: () => confirmUninstall(installed.id, title),
             },
           ]
         : []),
@@ -308,7 +319,7 @@ export function CustomizeNavigation() {
             app={installed}
             name={title}
             disabled={busy}
-            onUninstall={() => void nav.uninstallApp(installed.id)}
+            onUninstall={() => confirmUninstall(installed.id, title)}
             onCapabilities={(caps) => void nav.setAppCapabilities(installed.id, caps)}
           />
         ) : null}

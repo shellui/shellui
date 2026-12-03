@@ -111,7 +111,7 @@
         },
         "path": {
           "type": "string",
-          "description": "Shell path for the app. Must not be a reserved core path (admin, __settings, legal, files, login, marketplace, settings) or a traversal.",
+          "description": "Shell path for the app, under app/ (app/docs). A path without the app/ prefix is read as app/<path>. The shell keeps the first segments admin, app, __settings, legal, files, login, marketplace and settings for itself. No traversal.",
           "minLength": 1,
           "maxLength": 200
         },

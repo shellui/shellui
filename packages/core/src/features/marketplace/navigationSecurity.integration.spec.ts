@@ -14,7 +14,7 @@ const notes: InstalledAppRecord = {
   name: 'Notes',
   origin: 'https://notes.example',
   url: 'https://notes.example/app/',
-  path: 'notes',
+  path: 'app/notes',
   thirdParty: true,
   capabilities: ['theme', 'locale', 'ui'],
   installedAt: '2026-01-01T00:00:00.000Z',
