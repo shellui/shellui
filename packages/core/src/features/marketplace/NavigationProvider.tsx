@@ -219,24 +219,41 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   libraryEnabledRef.current = library.enabled;
   const apiUrl = marketplace?.apiUrl ?? null;
   const allowedApiOrigins = marketplace?.allowedApiOrigins;
+  const libraryReq = useRef(0);
+  const loadLibrary = useCallback(
+    (reset: boolean) => {
+      if (reset) setLibrary({ enabled: false, apps: [] });
+      const token = tokenRef.current;
+      if (!apiUrl || !customizationOn || !signedIn || !token) return;
+      if (!marketplaceApiAllowsAuthorization(apiUrl, allowedApiOrigins)) return;
+      const scopeAt = scope;
+      const requestId = libraryReq.current + 1;
+      libraryReq.current = requestId;
+      void fetchLibrary(apiUrl, token, { scope: scopeAt, allowedOrigins: allowedApiOrigins }).then(
+        (result) => {
+          if (libraryReq.current !== requestId || scopeRef.current !== scopeAt) return;
+          const answer = result ?? readLibraryCache(apiUrl, scopeAt);
+          if (answer) setLibrary({ enabled: answer.enabled, apps: answer.companyApps });
+        },
+      );
+    },
+    [allowedApiOrigins, apiUrl, customizationOn, scope, signedIn],
+  );
   useEffect(() => {
-    setLibrary({ enabled: false, apps: [] });
-    const token = tokenRef.current;
-    if (!apiUrl || !customizationOn || !signedIn || !token) return;
-    if (!marketplaceApiAllowsAuthorization(apiUrl, allowedApiOrigins)) return;
-    let active = true;
-    const scopeAt = scope;
-    void fetchLibrary(apiUrl, token, { scope: scopeAt, allowedOrigins: allowedApiOrigins }).then(
-      (result) => {
-        if (!active) return;
-        const answer = result ?? readLibraryCache(apiUrl, scopeAt);
-        if (answer) setLibrary({ enabled: answer.enabled, apps: answer.companyApps });
-      },
-    );
-    return () => {
-      active = false;
+    loadLibrary(true);
+  }, [loadLibrary]);
+  useEffect(() => {
+    const refresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadLibrary(false);
     };
-  }, [allowedApiOrigins, apiUrl, customizationOn, scope, signedIn]);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [loadLibrary]);
   const staticItems = useMemo(
     () =>
       marketplace
@@ -643,6 +660,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       writeCompanyCapabilityDecision(at, app.id, {
         status: accepted ? 'granted' : 'declined',
         capabilities: extras,
+        origin: app.origin,
       });
       setDecisionState({ scope: at, decisions: readCompanyCapabilityDecisions(at) });
     });

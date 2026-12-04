@@ -84,7 +84,7 @@ Signed out, an install stays on this browser and does not ask the company switch
 
 The answer also lists the apps an admin installed for the company. Those apps go through the same checks as any install and run as third-party apps. They are pinned unless the person hides them, which is stored in `hiddenPaths`. Only an admin can remove them; `uninstallApp` returns `company_app`.
 
-A company app mounts with theme and language only. The same install dialog asks that member once before the shell grants interface, navigation, storage, or AI. The choice is stored for that member on this browser. Decline leaves theme and language, so open-modal and navigate are refused. `auth` is never granted to a third-party origin.
+A company app mounts with theme and language only. The same install dialog asks that member once before the shell grants interface, navigation, storage, or AI. The choice is stored for that member, that company, that app, and that origin. A new origin asks again. Decline leaves theme and language, so open-modal and navigate are refused. `auth` is never granted to a third-party origin.
 
 Signed in, the shell reports each install to `POST {marketplace.apiUrl}/api/apps/<id>/install` before it saves it. Any response that is not a success, including `marketplace_disabled`, blocks the install and writes nothing.
 

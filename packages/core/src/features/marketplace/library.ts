@@ -251,7 +251,9 @@ export async function fetchLibrary(
   const scope = options.scope ?? '';
   if (!marketplaceApiAllowsAuthorization(apiUrl, options.allowedOrigins)) return null;
   try {
-    const response = await call(token, `${apiUrl}/api/library`, options.allowedOrigins);
+    const response = await call(token, `${apiUrl}/api/library`, options.allowedOrigins, {
+      redirect: 'error',
+    });
     if (response.status === 403) {
       const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
       if (body?.detail === 'marketplace_disabled') {

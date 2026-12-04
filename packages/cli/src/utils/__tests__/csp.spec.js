@@ -9,6 +9,7 @@ import {
   buildShellContentSecurityPolicy,
   SHELL_THEME_INIT_SCRIPT,
   computeThemeInitScriptHash,
+  describeShellCspHeaderMode,
   formatShellCspHeadersFile,
   resolveShellCspHeaders,
 } from '../csp.js';
@@ -79,6 +80,34 @@ describe('resolveShellCspHeaders', () => {
     const file = formatShellCspHeadersFile(headers);
     expect(file).toContain('Content-Security-Policy:');
     expect(file).not.toContain('Content-Security-Policy-Report-Only');
+  });
+
+  it('adds storage, the AI service, and the Sentry ingest host to connect-src', () => {
+    const headers = resolveShellCspHeaders(
+      {
+        storage: { url: 'https://storage.example/api' },
+        aiService: { url: 'https://ai.example' },
+        sentry: { dsn: 'https://public@o123.ingest.sentry.io/789' },
+        security: { csp: { connectSrc: ['https://extra.example'] } },
+      },
+      { useScriptHash: true, mode: 'production' },
+    );
+    const policy = headers['Content-Security-Policy'];
+    expect(policy).toContain('https://storage.example');
+    expect(policy).toContain('https://ai.example');
+    expect(policy).toContain('https://o123.ingest.sentry.io');
+    expect(policy).toContain('https://extra.example');
+  });
+
+  it('names report-only when enforce is off', () => {
+    const headers = resolveShellCspHeaders(
+      { security: { csp: { enforce: false } } },
+      { mode: 'production' },
+    );
+    expect(describeShellCspHeaderMode(headers)).toBe('report-only');
+    expect(
+      describeShellCspHeaderMode(resolveShellCspHeaders({}, { mode: 'production' })),
+    ).toBe('enforcing');
   });
 
   it('lets a self-hoster turn enforce off in production', () => {

@@ -4,11 +4,13 @@ import type { InstalledAppRecord } from './overlay';
 
 const KEY = 'shellui.companyCapabilityDecisions';
 
-/** One member's choice for a company app. Stored on this browser for that account. */
+/** One member's choice for a company app. Stored on this browser for that account and origin. */
 export interface CompanyCapabilityDecision {
   status: 'granted' | 'declined';
   /** Extras the dialog offered. `auth` is never stored. */
   capabilities: string[];
+  /** Origin the member confirmed. A different origin needs a new answer. */
+  origin: string;
 }
 
 function browserStorage(): Storage | null {
@@ -36,9 +38,11 @@ export function readCompanyCapabilityDecisions(
       if (!value || typeof value !== 'object') continue;
       const item = value as Record<string, unknown>;
       if (item.status !== 'granted' && item.status !== 'declined') continue;
+      if (typeof item.origin !== 'string' || !item.origin) continue;
       if (!Array.isArray(item.capabilities)) continue;
       decisions[id] = {
         status: item.status,
+        origin: item.origin,
         capabilities: item.capabilities.filter(
           (capability) => typeof capability === 'string' && capability !== 'auth',
         ),
@@ -58,6 +62,7 @@ export function writeCompanyCapabilityDecision(
   const all = readCompanyCapabilityDecisions(scope);
   all[appId] = {
     status: decision.status,
+    origin: decision.origin,
     capabilities: decision.capabilities.filter((capability) => capability !== 'auth'),
   };
   try {
@@ -67,15 +72,24 @@ export function writeCompanyCapabilityDecision(
   }
 }
 
+function decisionForOrigin(
+  app: InstalledAppRecord,
+  decision: CompanyCapabilityDecision | undefined,
+): CompanyCapabilityDecision | undefined {
+  if (!decision || decision.origin !== app.origin) return undefined;
+  return decision;
+}
+
 /** Theme and language until this member grants the extras. `auth` is never included. */
 export function applyCompanyCapabilityDecision(
   app: InstalledAppRecord,
   decision: CompanyCapabilityDecision | undefined,
 ): InstalledAppRecord {
-  if (decision?.status !== 'granted') {
+  const matched = decisionForOrigin(app, decision);
+  if (matched?.status !== 'granted') {
     return { ...app, capabilities: ['theme', 'locale'] };
   }
-  const granted = new Set(decision.capabilities);
+  const granted = new Set(matched.capabilities);
   const extras = extrasOf(app.capabilities).filter((capability) => granted.has(capability));
   return {
     ...app,
@@ -88,7 +102,7 @@ export function companyAppNeedsConfirm(
   app: InstalledAppRecord,
   decision: CompanyCapabilityDecision | undefined,
 ): boolean {
-  if (decision) return false;
+  if (decisionForOrigin(app, decision)) return false;
   return extrasOf(app.capabilities).length > 0;
 }
 

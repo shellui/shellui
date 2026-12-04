@@ -143,6 +143,16 @@ describe('fetchLibrary and reportInstall', () => {
     expect(readLibraryCache(API, 'u')).toBeNull();
   });
 
+  it('refuses redirects when it reads the library', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(init?.redirect).toBe('error');
+      return jsonResponse({ enabled: true, admin: false, companyApps: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchLibrary(API, 'token', { scope: 'u', allowedOrigins: ALLOWED });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('does not send Authorization to an origin outside the allowlist', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ enabled: true }));
     vi.stubGlobal('fetch', fetchMock);

@@ -121,7 +121,11 @@ describe('SH-04 sentry tunnel', () => {
     const fetchImpl = vi.fn(async () =>
       fakeResponse(
         200,
-        { 'content-type': 'application/json', 'set-cookie': 'sid=secret; HttpOnly' },
+        {
+          'content-type': 'application/json',
+          'set-cookie': 'sid=secret; HttpOnly',
+          'set-cookie2': 'sid2=secret',
+        },
         'ok',
       ),
     );
@@ -130,6 +134,8 @@ describe('SH-04 sentry tunnel', () => {
     const names = res.setHeader.mock.calls.map((call) => String(call[0]).toLowerCase());
     expect(names).toContain('content-type');
     expect(names).not.toContain('set-cookie');
+    expect(names).not.toContain('set-cookie2');
     expect(JSON.stringify(res.setHeader.mock.calls)).not.toContain('sid=secret');
+    expect(JSON.stringify(res.setHeader.mock.calls)).not.toContain('sid2=secret');
   });
 });

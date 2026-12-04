@@ -125,11 +125,13 @@ Default policy characteristics:
 - Inline theme bootstrap allowed via **SHA-256 hash** (see `packages/cli/src/utils/csp.js`, kept in sync with `index.html`)
 - `script-src 'self' 'sha256-…'`
 - Permissive `frame-src` for localhost companions during rollout
-- `connect-src` includes `backend.url` when configured
+- `connect-src` includes `backend.url`, `storage.url`, `aiService.url`, and the host of `sentry.dsn` when those are set. `security.csp.connectSrc` adds more hosts.
 
 ### Production and dev
 
-A production build enforces **`Content-Security-Policy`**, including `frame-ancestors 'self'`. `shellui build` writes that header to `dist/web/_headers`. `serve:dist` sends the same header. `shellui start` and other dev commands send **`Content-Security-Policy-Report-Only`** so a local playground can still load.
+A production build enforces **`Content-Security-Policy`**, including `frame-ancestors 'self'`. Another site cannot put the shell in an iframe. Set `security.csp.enforce` to false to keep the header report-only. `shellui build` writes the header to `dist/web/_headers`. GitHub Pages ignores that file. Send the header from nginx, a Docker image, or the proxy in front of the shell. `serve:dist` sends it. `shellui start` and other dev commands send **`Content-Security-Policy-Report-Only`** so a local playground can still load.
+
+Firefox does not name the parent of a third-party frame. Set `security.allowedMessageOrigins` to the shell origin so that frame can post messages.
 
 To keep report-only on a production build:
 
