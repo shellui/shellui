@@ -17,6 +17,7 @@ import { isSafeIframeUrl, isSameOrigin } from './iframeUrlSafety';
 import { useTranslation } from 'react-i18next';
 import { resolveContentFramePolicy } from '../features/marketplace/framePolicy';
 import { isThirdPartyFrameSrc } from '../features/marketplace/installedAppRegistry';
+import { resolveThirdPartyNavigatePath } from '../features/layouts/resolveSdkNavigatePath';
 
 const logger = getLogger('shellcore');
 
@@ -240,6 +241,17 @@ export const ContentView = ({
           if (!isSafeShellPath(normalizedNewPath)) {
             logger.warn('ContentView: refused unsafe shell path from iframe', normalizedNewPath);
             return;
+          }
+          const thirdPartyNav =
+            isThirdPartyFrameSrc(navItem.url) || isThirdPartyFrameSrc(iframeRef.current?.src ?? '');
+          if (thirdPartyNav) {
+            const allowed = resolveThirdPartyNavigatePath(normalizedNewPath, navItem.path);
+            if (!allowed) {
+              logger.warn('ContentView: refused third-party shell path', {
+                path: normalizedNewPath,
+              });
+              return;
+            }
           }
           // Mark before navigate so the shell-sync effect does not drive the iframe back.
           pendingFromIframeRef.current = [

@@ -15,6 +15,7 @@ import {
 import { tauriBuildCommand } from '../utils/tauri.js';
 import { getWebDistDir, getProjectRoot } from '../utils/paths.js';
 import { prepareBuildEnvironment } from '../utils/project-env.js';
+import { formatShellCspHeadersFile, resolveShellCspHeaders } from '../utils/csp.js';
 
 /**
  * Normalize a URL path for dist subfolders (no leading/trailing slashes, no traversal).
@@ -371,6 +372,17 @@ export async function buildCommand(root = '.', options = {}) {
         console.log(pc.green(`Route folders created: ${routePaths.join(', ')}`));
       }
     }
+
+    const cspHeaders = resolveShellCspHeaders(config, {
+      useScriptHash: true,
+      mode: 'production',
+    });
+    fs.writeFileSync(
+      path.join(distPath, '_headers'),
+      formatShellCspHeadersFile(cspHeaders),
+      'utf-8',
+    );
+    console.log(pc.green('Wrote dist/web/_headers (enforcing Content-Security-Policy).'));
 
     console.log(pc.green(`Build complete! Output: dist/web/`));
 

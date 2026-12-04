@@ -42,6 +42,7 @@ export default defineConfig({
       'src/features/layouts/fullscreen/**/*.spec.tsx',
       'src/features/layouts/findMatchingNavigationItem.spec.ts',
       'src/features/layouts/isFrameForAppUrl.spec.ts',
+      'src/features/layouts/resolveSdkNavigatePath.spec.ts',
       'src/features/chromeActions/**/*.spec.ts',
       'src/components/**/*.spec.ts',
       'src/components/**/*.spec.tsx',

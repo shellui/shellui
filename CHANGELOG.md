@@ -18,6 +18,17 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.9.6] - 2026-12-04
+
+### 🔒 Security
+
+- Member installs stay off until `GET /api/library` succeeds and `enabled` is true. The shell keeps that answer for 3 minutes, so a short outage does not block installs when the last answer allowed them. With no successful answer, the shell refuses. Any install report that is not a success writes nothing. Signed out, a local install does not ask the company switch. That path is for a local playground.
+- The access token is sent only to `https://api.marketplace.shellui.com` (or a regional marketplace API origin listed in the shell) or to an origin in `marketplace.allowedApiOrigins`. `http:` is refused except for `localhost` in a development build.
+- A company app mounts with theme and language until that member confirms extra capabilities in the install dialog. The choice is stored for that member on this browser. Decline leaves open-modal and navigate refused. `auth` is never granted to a third-party origin.
+- A third-party frame's navigate and URL changes stay inside its `app/<id>` route. `.` and `..` segments, including encoded forms, are rejected before navigation. First-party apps keep the built-in route list.
+- Production builds enforce Content-Security-Policy, including `frame-ancestors 'self'`, and write it to `dist/web/_headers`. `shellui start` stays report-only. Set `security.csp.enforce` to false to keep report-only in production.
+- The dev Sentry tunnel rejects a body over 1 MB with 413 and does not forward `Set-Cookie` from Sentry.
+
 ## [0.9.5] - 2026-12-03
 
 ### 🚨 Changed

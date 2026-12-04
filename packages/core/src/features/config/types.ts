@@ -216,12 +216,12 @@ export interface BffAuthConfig {
 export interface CspConfig {
   /**
    * Emit an enforcing `Content-Security-Policy` header.
-   * Default: false (report-only) so playgrounds keep working during rollout.
+   * Production builds enforce unless this is false. `shellui start` stays report-only unless this is true.
    */
   enforce?: boolean;
   /**
    * Emit `Content-Security-Policy-Report-Only`.
-   * Default: true when `security.csp` is present.
+   * Default: true when the shell is not enforcing CSP.
    */
   reportOnly?: boolean;
   /** Optional CSP violation report endpoint (`report-uri` / `report-to`). */
@@ -592,6 +592,11 @@ export interface MarketplaceConfig {
   url?: string;
   /** Marketplace HTTP API. Default: `https://api.marketplace.shellui.com`. */
   apiUrl?: string;
+  /**
+   * Extra API origins that may receive the access token, for a self-hosted marketplace.
+   * Official Shellui API origins are always allowed. `http:` is refused outside development.
+   */
+  allowedApiOrigins?: string[];
   /** When false, third-party installs are rejected. Default: true. */
   allowThirdParty?: boolean;
   navigationCustomization?: NavigationCustomizationConfig;
@@ -601,6 +606,8 @@ export interface MarketplaceConfig {
 export interface ResolvedMarketplaceConfig {
   url: string;
   apiUrl: string;
+  /** Present when `marketplace.allowedApiOrigins` names at least one origin. */
+  allowedApiOrigins?: string[];
   allowThirdParty: boolean;
   navigationCustomization: {
     enabled: boolean;

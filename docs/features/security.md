@@ -8,7 +8,7 @@ This guide covers hardening shipped in the shell:
 
 1. **Reduced token persistence blast radius** when the page talks to identity itself
 2. **Shell-host refresh cookie** so the refresh token stays out of page JavaScript
-3. **Shell Content-Security-Policy** with an inline script hash (staged report-only by default)
+3. **Shell Content-Security-Policy** with an inline script hash (enforced on production builds, report-only in dev)
 
 Companion sandbox isolation ([#65](https://github.com/shellui/shellui/issues/65)) is out of scope here. For postMessage origin allowlists (`security.allowedMessageOrigins`), see the postMessage hardening notes in the changelog and [Authentication](/features/authentication).
 
@@ -127,29 +127,31 @@ Default policy characteristics:
 - Permissive `frame-src` for localhost companions during rollout
 - `connect-src` includes `backend.url` when configured
 
-### Staged rollout
+### Production and dev
 
-By default the shell sends **`Content-Security-Policy-Report-Only`** so playgrounds keep working while you collect violations.
+A production build enforces **`Content-Security-Policy`**, including `frame-ancestors 'self'`. `shellui build` writes that header to `dist/web/_headers`. `serve:dist` sends the same header. `shellui start` and other dev commands send **`Content-Security-Policy-Report-Only`** so a local playground can still load.
+
+To keep report-only on a production build:
 
 ```json
 {
   "security": {
     "csp": {
-      "reportOnly": true,
-      "reportUri": "https://reports.example.com/csp"
+      "enforce": false
     }
   }
 }
 ```
 
-When clean, switch to enforcing:
+To enforce during `shellui start`:
 
 ```json
 {
   "security": {
     "csp": {
       "enforce": true,
-      "reportOnly": false
+      "reportOnly": false,
+      "reportUri": "https://reports.example.com/csp"
     }
   }
 }
@@ -175,12 +177,12 @@ If you serve `dist/web/` from a CDN without Shellui middleware, replicate the sa
 1. Sign in. Confirm `localStorage` has `shellui.auth.profile` **without** token fields.
 2. With no host routes (`security.bffAuth.enabled` false, or a static host): the refresh token is only under `sessionStorage` key `shellui.auth.refresh`.
 3. With `shellui start` or `serve:dist`: after a one-time code sign-in, the refresh token is not in web storage. `POST /api/auth/refresh` returns a new access token. `GET /api/auth/session` returns `{"ready":true}`.
-4. DevTools → Network: HTML responses include `Content-Security-Policy-Report-Only` (unless enforcing).
+4. DevTools → Network: `shellui start` sends `Content-Security-Policy-Report-Only`. A production build sends `Content-Security-Policy` (see `dist/web/_headers`) unless `security.csp.enforce` is false.
 5. Run unit tests: `pnpm test` (core auth persistence + CLI CSP helpers).
 
 ## Shellui Marketplace installs
 
-Third-party apps installed from Shellui Marketplace receive theme and language only, until the host confirms extra capabilities (`ui`, `navigate`, `storage`, `ai`). Those grants are stored on the install record and can be turned off in Settings without uninstalling the app.
+Third-party apps installed from Shellui Marketplace receive theme and language only, until the person confirms extra capabilities (`ui`, `navigate`, `storage`, `ai`) in the shell dialog. A company app does the same, once per member, and that choice is stored on this browser. `navigate` then opens only paths under that app's `app/<id>` route. Those grants can be turned off in Settings without uninstalling the app.
 
 `auth` (`safeForAuthToken`, sign-in, sign-out, profile changes) and `childFrames` are never granted to a third-party install. The shell drops those requests in message checks and in the frame registry, including when a payload asks for them. Uninstalling an app removes its origin from the postMessage allowlist and unregisters its frame.
 

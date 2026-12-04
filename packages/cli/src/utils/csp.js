@@ -188,13 +188,17 @@ function marketplaceApiUrlOf(marketplace) {
 
 /**
  * Resolve CSP header names/values from shellui config.
- * Default: report-only (staged rollout).
+ * Production builds enforce, including `frame-ancestors 'self'`.
+ * `shellui start` and other dev commands stay report-only.
+ * `security.csp.enforce: false` keeps report-only in production.
  * @param {object} shelluiConfig
- * @param {object} cspOpts - passed to buildShellContentSecurityPolicy
+ * @param {object} cspOpts - passed to buildShellContentSecurityPolicy, plus `mode`
  */
 export function resolveShellCspHeaders(shelluiConfig, cspOpts = {}) {
   const cspConfig = shelluiConfig?.security?.csp ?? {};
-  const enforce = cspConfig.enforce === true;
+  const mode = cspOpts.mode === 'production' ? 'production' : 'development';
+  const enforce =
+    cspConfig.enforce === true || (mode === 'production' && cspConfig.enforce !== false);
   const reportOnly = cspConfig.reportOnly !== false && !enforce;
   const aiEnabled =
     cspOpts.aiEnabled !== undefined
@@ -220,4 +224,17 @@ export function resolveShellCspHeaders(shelluiConfig, cspOpts = {}) {
     headers['Content-Security-Policy-Report-Only'] = policy;
   }
   return headers;
+}
+
+/**
+ * Netlify-style `_headers` body for a production build.
+ * @param {Record<string, string>} headers
+ */
+export function formatShellCspHeadersFile(headers) {
+  const lines = ['/*'];
+  for (const [name, value] of Object.entries(headers)) {
+    if (value) lines.push(`  ${name}: ${value}`);
+  }
+  lines.push('');
+  return lines.join('\n');
 }

@@ -8,6 +8,9 @@
  * `shellui start --host` listens beyond localhost.
  */
 
+/** Reject a tunnel body larger than this. 1 MB. */
+export const SENTRY_TUNNEL_MAX_BODY_BYTES = 1024 * 1024;
+
 const INGEST_SUFFIX = '.ingest.sentry.io';
 
 /**
@@ -66,16 +69,31 @@ function resolveSentryTunnelTarget(input) {
 
 /**
  * @param {import('http').IncomingMessage} req
- * @returns {Promise<Buffer>}
+ * @returns {Promise<Buffer | { tooLarge: true }>}
  */
 function readBody(req) {
   return new Promise((resolve, reject) => {
+    const declared = Number(req.headers?.['content-length']);
+    if (Number.isFinite(declared) && declared > SENTRY_TUNNEL_MAX_BODY_BYTES) {
+      resolve({ tooLarge: true });
+      req.resume?.();
+      return;
+    }
     const chunks = [];
+    let received = 0;
+    let tooLarge = false;
     req.on('data', (chunk) => {
+      if (tooLarge) return;
+      received += chunk.length;
+      if (received > SENTRY_TUNNEL_MAX_BODY_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
       chunks.push(chunk);
     });
     req.on('end', () => {
-      resolve(Buffer.concat(chunks));
+      resolve(tooLarge ? { tooLarge: true } : Buffer.concat(chunks));
     });
     req.on('error', reject);
   });
@@ -123,6 +141,10 @@ export async function handleSentryTunnel(req, res, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   try {
     const body = await readBody(req);
+    if (!Buffer.isBuffer(body)) {
+      finish(res, 413, 'Payload Too Large');
+      return;
+    }
     if (body.length === 0) {
       finish(res, 400, 'Invalid Sentry envelope: empty body');
       return;
@@ -160,9 +182,14 @@ export async function handleSentryTunnel(req, res, options = {}) {
     fetchResponse.headers.forEach((value, key) => {
       const lowerKey = key.toLowerCase();
       if (
-        !['content-encoding', 'transfer-encoding', 'connection', 'keep-alive', 'location'].includes(
-          lowerKey,
-        )
+        ![
+          'content-encoding',
+          'transfer-encoding',
+          'connection',
+          'keep-alive',
+          'location',
+          'set-cookie',
+        ].includes(lowerKey)
       ) {
         res.setHeader(key, value);
       }
