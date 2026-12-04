@@ -7,7 +7,7 @@ import {
   explainMarketplaceRequestDenial,
 } from '../marketplace/capabilities.js';
 import type { FrameRegistry } from './frameRegistry.js';
-import { shouldApplySettingsFromParent } from './parentSettingsMessage.js';
+import { isConcreteOrigin, shouldApplySettingsFromParent } from './parentSettingsMessage.js';
 
 /** Payloads that can carry shell settings and an access token. */
 const SETTINGS_MESSAGE_TYPES = new Set(['SHELLUI_SETTINGS', 'SHELLUI_SETTINGS_UPDATED']);
@@ -164,7 +164,9 @@ export class MessageSecurityPolicy {
   classifySource(event: MessageEvent, frameRegistry: FrameRegistry | null): MessageSourceKind {
     const source = event.source;
     if (typeof window === 'undefined') return 'untrusted';
-    if (source === window || source === null) return 'same-window';
+    // A missing source is not this window. Browsers use null when the sender is gone.
+    if (source === null) return 'untrusted';
+    if (source === window) return 'same-window';
     if (source === window.parent) return 'parent';
     if (frameRegistry?.getUuidByIframe(source as Window)) return 'registered-frame';
     return 'untrusted';
@@ -210,17 +212,13 @@ export class MessageSecurityPolicy {
 
     const sourceKind = this.classifySource(event, frameRegistry);
 
-    // The embedding parent is trusted for shell to companion traffic other
-    // than settings payloads. Those are decided above. When
-    // ancestorOrigins/referrer are missing, getAllowedOrigins may not include
-    // the shell origin. Still accept messages that literally come from parent.
-    if (
-      sourceKind === 'parent' &&
-      typeof window !== 'undefined' &&
-      window.parent !== window &&
-      !PRIVILEGED_COMPANION_MESSAGE_TYPES.has(messageType)
-    ) {
-      return null;
+    // Every type from the embedding parent must match the resolved parent origin.
+    // Settings payloads are decided above and use the same comparison.
+    if (sourceKind === 'parent' && typeof window !== 'undefined' && window.parent !== window) {
+      const parentOrigin = resolveParentTargetOrigin();
+      if (!isConcreteOrigin(parentOrigin) || event.origin !== parentOrigin) {
+        return 'parent message requires a verified parent origin';
+      }
     }
 
     if (!this.isOriginAllowed(event.origin)) {
