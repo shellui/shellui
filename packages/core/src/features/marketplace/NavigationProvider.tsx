@@ -232,8 +232,14 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       void fetchLibrary(apiUrl, token, { scope: scopeAt, allowedOrigins: allowedApiOrigins }).then(
         (result) => {
           if (libraryReq.current !== requestId || scopeRef.current !== scopeAt) return;
-          const answer = result ?? readLibraryCache(apiUrl, scopeAt);
-          if (answer) setLibrary({ enabled: answer.enabled, apps: answer.companyApps });
+          // A re-read (tab visible or focused) that fails hides company apps and
+          // turns member installs off. The first load may still use a fresh cache.
+          const answer = result ?? (reset ? readLibraryCache(apiUrl, scopeAt) : null);
+          setLibrary(
+            answer
+              ? { enabled: answer.enabled, apps: answer.companyApps }
+              : { enabled: false, apps: [] },
+          );
         },
       );
     },

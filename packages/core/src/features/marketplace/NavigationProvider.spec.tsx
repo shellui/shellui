@@ -2026,6 +2026,40 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(api.installedApps).toEqual([]);
   }
 
+  it('hides company apps when a visibility re-read fails', async () => {
+    service.library = { enabled: true, admin: false, companyApps: [companyApp] };
+    await mountSignedIn();
+    expect(api.libraryApps).toMatchObject([{ id: 'crm', source: 'company' }]);
+    expect(shellui.frameRegistry.getCapabilityGrant('https://crm.example')).toBeTruthy();
+
+    service.libraryThrows = true;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush();
+    expect(api.libraryApps).toEqual([]);
+    expect(shellui.frameRegistry.getCapabilityGrant('https://crm.example')).toBeUndefined();
+  });
+
+  it('turns member installs off when a focus re-read answers with an error', async () => {
+    await mountSignedIn();
+    await requestInstall('notes', ['ui']);
+    expect(dialog.props?.summary).toBeTruthy();
+    await act(async () => dialog.props?.onCancel());
+
+    service.libraryStatus = 500;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await flush();
+    await requestInstall('notes', ['ui']);
+    const results = installResults();
+    expect(results[results.length - 1]?.payload).toMatchObject({
+      ok: false,
+      error: 'marketplace_disabled',
+    });
+  });
+
   it('reads the company switch again when the tab becomes visible', async () => {
     await mountSignedIn();
     await requestInstall('notes', ['ui']);
