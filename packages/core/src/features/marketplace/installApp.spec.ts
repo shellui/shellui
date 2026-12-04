@@ -87,6 +87,19 @@ describe('prepareInstall', () => {
     }
   });
 
+  it('SH-08 keeps https://127.0.0.1.nip.io rejected or on the confirm dialog', () => {
+    const prepared = prepareInstall(
+      { id: 'nip', name: 'Nip', url: 'https://127.0.0.1.nip.io/' },
+      baseOptions,
+    );
+    if (!prepared.ok) {
+      expect(prepared.error).toBe('localhost_not_allowed');
+      return;
+    }
+    expect(prepared.needsConfirmation).toBe(true);
+    expect(prepared.summary.origin).toBe('https://127.0.0.1.nip.io');
+  });
+
   it('rejects http, localhost in a production build, and disabled third-party installs', () => {
     expect(
       prepareInstall({ id: 'x', name: 'X', url: 'http://notes.example/' }, baseOptions),

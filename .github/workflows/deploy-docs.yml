@@ -78,8 +78,8 @@ jobs:
           REQUESTED_BY: ${{ github.event.client_payload.service || github.event.inputs.service }}
           SOURCE_SHA: ${{ github.event.client_payload.sha || github.event.inputs.sha }}
         run: |
-          echo "Rebuild requested by: ${REQUESTED_BY:-unknown}"
-          echo "Source commit: ${SOURCE_SHA:-unknown}"
+          printf '%s\n' "Rebuild requested by: ${REQUESTED_BY:-unknown}"
+          printf '%s\n' "Source commit: ${SOURCE_SHA:-unknown}"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

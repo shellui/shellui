@@ -714,7 +714,7 @@ export function authBffPlugin(shelluiConfig) {
 }
 
 function cspHeadersForConfig(shelluiConfig) {
-  return resolveShellCspHeaders(shelluiConfig, { useScriptHash: true });
+  return resolveShellCspHeaders(shelluiConfig, { useScriptHash: true, mode: 'production' });
 }
 
 /**

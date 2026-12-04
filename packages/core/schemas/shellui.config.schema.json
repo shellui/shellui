@@ -1155,11 +1155,11 @@
       "properties": {
         "enforce": {
           "type": "boolean",
-          "description": "Emit an enforcing `Content-Security-Policy` header. Default: false (report-only) so playgrounds keep working during rollout."
+          "description": "Emit an enforcing `Content-Security-Policy` header. Production builds enforce unless this is false. `shellui start` stays report-only unless this is true."
         },
         "reportOnly": {
           "type": "boolean",
-          "description": "Emit `Content-Security-Policy-Report-Only`. Default: true when `security.csp` is present."
+          "description": "Emit `Content-Security-Policy-Report-Only`. Default: true when the shell is not enforcing CSP."
         },
         "reportUri": {
           "type": "string",
@@ -1193,6 +1193,13 @@
         "apiUrl": {
           "type": "string",
           "description": "Marketplace HTTP API. Default: `https://api.marketplace.shellui.com`."
+        },
+        "allowedApiOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra API origins that may receive the access token, for a self-hosted marketplace. Official Shellui API origins are always allowed. `http:` is refused outside development."
         },
         "allowThirdParty": {
           "type": "boolean",

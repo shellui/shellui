@@ -890,7 +890,7 @@
       "uninstallHint": "Removes it from your sidebar and from My applications.",
       "capability": {
         "ui": "Show toasts, dialogs, modals and drawers.",
-        "navigate": "Open other pages of this shell.",
+        "navigate": "Open pages inside this app.",
         "storage": "Read and save files in the storage you pick.",
         "ai": "Send requests to the AI of this shell."
       }

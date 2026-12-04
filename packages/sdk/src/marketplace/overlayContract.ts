@@ -187,7 +187,11 @@ export function isLoopbackHost(hostname: string): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1';
 }
 
-/** Loopback, private, link-local, and internal-only hosts. An installed app is never one of these. */
+/**
+ * Loopback, private, link-local, and internal-only hosts. An installed app is never one of these.
+ * This reads the host string only. A public name can still resolve to a loopback or private
+ * address, and DNS can change later. There is no DNS lookup here.
+ */
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
   const host = normalizeHost(hostname);
   if (!host) return true;

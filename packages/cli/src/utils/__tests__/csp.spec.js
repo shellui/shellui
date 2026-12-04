@@ -9,6 +9,8 @@ import {
   buildShellContentSecurityPolicy,
   SHELL_THEME_INIT_SCRIPT,
   computeThemeInitScriptHash,
+  describeShellCspHeaderMode,
+  formatShellCspHeadersFile,
   resolveShellCspHeaders,
 } from '../csp.js';
 
@@ -63,6 +65,58 @@ describe('resolveShellCspHeaders', () => {
     const headers = resolveShellCspHeaders({ security: { csp: {} } }, { useScriptHash: true });
     expect(headers['Content-Security-Policy-Report-Only']).toBeTruthy();
     expect(headers['Content-Security-Policy']).toBeUndefined();
+  });
+
+  it('stays report-only for dev commands', () => {
+    const headers = resolveShellCspHeaders({}, { useScriptHash: true, mode: 'development' });
+    expect(headers['Content-Security-Policy-Report-Only']).toContain("frame-ancestors 'self'");
+    expect(headers['Content-Security-Policy']).toBeUndefined();
+  });
+
+  it('enforces CSP in production, including frame-ancestors', () => {
+    const headers = resolveShellCspHeaders({}, { useScriptHash: true, mode: 'production' });
+    expect(headers['Content-Security-Policy']).toContain("frame-ancestors 'self'");
+    expect(headers['Content-Security-Policy-Report-Only']).toBeUndefined();
+    const file = formatShellCspHeadersFile(headers);
+    expect(file).toContain('Content-Security-Policy:');
+    expect(file).not.toContain('Content-Security-Policy-Report-Only');
+  });
+
+  it('adds storage, the AI service, and the Sentry ingest host to connect-src', () => {
+    const headers = resolveShellCspHeaders(
+      {
+        storage: { url: 'https://storage.example/api' },
+        aiService: { url: 'https://ai.example' },
+        sentry: { dsn: 'https://public@o123.ingest.sentry.io/789' },
+        security: { csp: { connectSrc: ['https://extra.example'] } },
+      },
+      { useScriptHash: true, mode: 'production' },
+    );
+    const policy = headers['Content-Security-Policy'];
+    expect(policy).toContain('https://storage.example');
+    expect(policy).toContain('https://ai.example');
+    expect(policy).toContain('https://o123.ingest.sentry.io');
+    expect(policy).toContain('https://extra.example');
+  });
+
+  it('names report-only when enforce is off', () => {
+    const headers = resolveShellCspHeaders(
+      { security: { csp: { enforce: false } } },
+      { mode: 'production' },
+    );
+    expect(describeShellCspHeaderMode(headers)).toBe('report-only');
+    expect(describeShellCspHeaderMode(resolveShellCspHeaders({}, { mode: 'production' }))).toBe(
+      'enforcing',
+    );
+  });
+
+  it('lets a self-hoster turn enforce off in production', () => {
+    const headers = resolveShellCspHeaders(
+      { security: { csp: { enforce: false } } },
+      { useScriptHash: true, mode: 'production' },
+    );
+    expect(headers['Content-Security-Policy']).toBeUndefined();
+    expect(headers['Content-Security-Policy-Report-Only']).toContain("frame-ancestors 'self'");
   });
 
   it('can emit enforcing CSP when configured', () => {
@@ -141,6 +195,10 @@ describe('production theme script hash', () => {
       expect(SHELL_THEME_INIT_SCRIPT).toBe(inline[0][1]);
       const digest = crypto.createHash('sha256').update(inline[0][1], 'utf8').digest('base64');
       expect(computeThemeInitScriptHash()).toBe(`'sha256-${digest}'`);
+      const headersFile = fs.readFileSync(path.join(dir, 'dist/web/_headers'), 'utf8');
+      expect(headersFile).toContain('Content-Security-Policy:');
+      expect(headersFile).toContain("frame-ancestors 'self'");
+      expect(headersFile).not.toContain('Content-Security-Policy-Report-Only');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

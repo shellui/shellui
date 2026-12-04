@@ -1,141 +1,218 @@
 /**
- * Vite plugin to handle Sentry tunnel endpoint for localhost CORS bypass.
- * This middleware proxies Sentry requests through the dev server to avoid CORS issues.
+ * Vite plugin for the local Sentry tunnel.
  *
- * Sentry tunnel works by:
- * 1. Client sends envelope to /api/sentry-tunnel
- * 2. Server extracts DSN from envelope header
- * 3. Server forwards envelope to Sentry's ingest endpoint
- * 4. Response is forwarded back to client
+ * The dev server accepts POST /api/sentry-tunnel and forwards the envelope.
+ * The target host is only *.ingest.sentry.io, or the host of the DSN already
+ * in config (SENTRY_DSN / sentry.dsn). A DSN in the body cannot replace a
+ * configured DSN. Redirects are not followed. The same allowlist applies when
+ * `shellui start --host` listens beyond localhost.
  */
-export function sentryTunnelPlugin() {
-  return {
-    name: 'sentry-tunnel',
-    configureServer(server) {
-      server.middlewares.use('/api/sentry-tunnel', async (req, res, next) => {
-        // Only handle POST requests (Sentry sends events via POST)
-        if (req.method !== 'POST') {
-          res.statusCode = 405;
-          res.setHeader('Allow', 'POST');
-          res.end('Method Not Allowed');
-          return;
-        }
 
-        try {
-          // Read the request body
-          const chunks = [];
-          req.on('data', (chunk) => {
-            chunks.push(chunk);
-          });
+/** Reject a tunnel body larger than this. 1 MB. */
+export const SENTRY_TUNNEL_MAX_BODY_BYTES = 1024 * 1024;
 
-          req.on('end', async () => {
-            try {
-              const body = Buffer.concat(chunks);
-              const bodyString = body.toString('utf-8');
+const INGEST_SUFFIX = '.ingest.sentry.io';
 
-              // Sentry envelope format: header (JSON) + newline + payload
-              // Header contains the DSN
-              const lines = bodyString.split('\n');
-              if (lines.length === 0) {
-                res.statusCode = 400;
-                res.end('Invalid Sentry envelope: empty body');
-                return;
-              }
-
-              // Parse the envelope header (first line)
-              let dsn;
-              try {
-                const header = JSON.parse(lines[0]);
-                dsn = header.dsn;
-              } catch (parseError) {
-                // Try to extract DSN from the header string directly
-                const dsnMatch = bodyString.match(/"dsn"\s*:\s*"([^"]+)"/);
-                if (dsnMatch) {
-                  dsn = dsnMatch[1];
-                } else {
-                  res.statusCode = 400;
-                  res.end('Invalid Sentry envelope: DSN not found in header');
-                  return;
-                }
-              }
-
-              if (!dsn) {
-                res.statusCode = 400;
-                res.end('Invalid Sentry envelope: DSN is empty');
-                return;
-              }
-
-              await proxyToSentry(dsn, body, res);
-            } catch (error) {
-              console.error('Error processing Sentry tunnel:', error);
-              res.statusCode = 500;
-              res.end('Internal Server Error');
-            }
-          });
-
-          req.on('error', (error) => {
-            console.error('Request error in Sentry tunnel:', error);
-            res.statusCode = 500;
-            res.end('Internal Server Error');
-          });
-        } catch (error) {
-          console.error('Error in Sentry tunnel middleware:', error);
-          res.statusCode = 500;
-          res.end('Internal Server Error');
-        }
-      });
-    },
-  };
+/**
+ * @param {string} hostname
+ * @returns {boolean}
+ */
+function isSentryIngestHost(hostname) {
+  if (typeof hostname !== 'string') return false;
+  const host = hostname.toLowerCase();
+  if (!host.endsWith(INGEST_SUFFIX)) return false;
+  const label = host.slice(0, -INGEST_SUFFIX.length);
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(
+    label,
+  );
 }
 
 /**
- * Proxy the request to Sentry's ingest endpoint
+ * @param {string} dsn
+ * @returns {{ host: string, projectId: string, origin: string } | null}
  */
-async function proxyToSentry(dsn, body, res) {
+function parseSentryDsn(dsn) {
+  if (typeof dsn !== 'string' || !dsn || dsn.length > 2000) return null;
+  let url;
   try {
-    // Parse DSN to get the Sentry endpoint
-    // DSN format: https://<key>@<host>/<project-id>
-    // Example: https://abc123@o123456.ingest.sentry.io/789012
-    const dsnMatch = dsn.match(/^https?:\/\/([^@]+)@([^\/]+)\/(.+)$/);
-    if (!dsnMatch) {
-      res.statusCode = 400;
-      res.end('Invalid DSN format');
+    url = new URL(dsn);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || !url.username || url.password) return null;
+  if (url.hostname.endsWith('.')) return null;
+  const projectId = url.pathname.replace(/^\/+|\/+$/g, '');
+  if (!/^[0-9]{1,20}$/.test(projectId)) return null;
+  const origin = url.port ? `https://${url.hostname}:${url.port}` : `https://${url.hostname}`;
+  return { host: url.hostname, projectId, origin };
+}
+
+/**
+ * Where this envelope may be sent. A configured DSN wins over the body.
+ * @param {{ bodyDsn?: string, configuredDsn?: string }} input
+ * @returns {{ url: string } | null}
+ */
+function resolveSentryTunnelTarget(input) {
+  const configured =
+    typeof input.configuredDsn === 'string' && input.configuredDsn
+      ? parseSentryDsn(input.configuredDsn)
+      : null;
+  if (typeof input.configuredDsn === 'string' && input.configuredDsn) {
+    if (!configured) return null;
+    return { url: `${configured.origin}/api/${configured.projectId}/envelope/` };
+  }
+  const parsed = parseSentryDsn(input.bodyDsn ?? '');
+  if (!parsed || parsed.origin !== `https://${parsed.host}`) return null;
+  if (!isSentryIngestHost(parsed.host)) return null;
+  return { url: `${parsed.origin}/api/${parsed.projectId}/envelope/` };
+}
+
+/**
+ * @param {import('http').IncomingMessage} req
+ * @returns {Promise<Buffer | { tooLarge: true }>}
+ */
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const declared = Number(req.headers?.['content-length']);
+    if (Number.isFinite(declared) && declared > SENTRY_TUNNEL_MAX_BODY_BYTES) {
+      resolve({ tooLarge: true });
+      req.resume?.();
+      return;
+    }
+    const chunks = [];
+    let received = 0;
+    let tooLarge = false;
+    req.on('data', (chunk) => {
+      if (tooLarge) return;
+      received += chunk.length;
+      if (received > SENTRY_TUNNEL_MAX_BODY_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      resolve(tooLarge ? { tooLarge: true } : Buffer.concat(chunks));
+    });
+    req.on('error', reject);
+  });
+}
+
+/**
+ * @param {Buffer} body
+ * @returns {string}
+ */
+function envelopeDsn(body) {
+  const first = body.toString('utf8').split('\n', 1)[0];
+  if (!first) return '';
+  try {
+    const header = JSON.parse(first);
+    return typeof header.dsn === 'string' ? header.dsn : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * @param {import('http').ServerResponse} res
+ * @param {number} status
+ * @param {string} message
+ */
+function finish(res, status, message) {
+  if (res.writableEnded) return;
+  res.statusCode = status;
+  res.end(message);
+}
+
+/**
+ * @param {import('http').IncomingMessage} req
+ * @param {import('http').ServerResponse} res
+ * @param {{ dsn?: string, fetchImpl?: typeof fetch }} [options]
+ */
+export async function handleSentryTunnel(req, res, options = {}) {
+  if (req.method !== 'POST') {
+    res.statusCode = 405;
+    res.setHeader('Allow', 'POST');
+    res.end('Method Not Allowed');
+    return;
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  try {
+    const body = await readBody(req);
+    if (!Buffer.isBuffer(body)) {
+      finish(res, 413, 'Payload Too Large');
+      return;
+    }
+    if (body.length === 0) {
+      finish(res, 400, 'Invalid Sentry envelope: empty body');
       return;
     }
 
-    const [, , host, projectId] = dsnMatch;
+    const target = resolveSentryTunnelTarget({
+      bodyDsn: envelopeDsn(body),
+      configuredDsn: options.dsn,
+    });
+    if (!target) {
+      finish(res, 400, 'Invalid DSN format');
+      return;
+    }
 
-    // Sentry ingest endpoint for envelopes
-    const sentryUrl = `https://${host}/api/${projectId}/envelope/`;
-
-    // Forward the request to Sentry
-    const fetchResponse = await fetch(sentryUrl, {
+    const fetchResponse = await fetchImpl(target.url, {
       method: 'POST',
+      redirect: 'manual',
       headers: {
         'Content-Type': 'application/x-sentry-envelope',
         'User-Agent': 'sentry-tunnel/1.0',
       },
-      body: body,
+      body,
     });
 
-    // Forward the response status and headers
+    if (
+      fetchResponse.status === 0 ||
+      fetchResponse.type === 'opaqueredirect' ||
+      (fetchResponse.status >= 300 && fetchResponse.status < 400)
+    ) {
+      finish(res, 502, 'Bad Gateway');
+      return;
+    }
+
     res.statusCode = fetchResponse.status;
     fetchResponse.headers.forEach((value, key) => {
-      // Don't forward certain headers that shouldn't be proxied
       const lowerKey = key.toLowerCase();
       if (
-        !['content-encoding', 'transfer-encoding', 'connection', 'keep-alive'].includes(lowerKey)
+        ![
+          'content-encoding',
+          'transfer-encoding',
+          'connection',
+          'keep-alive',
+          'location',
+          'set-cookie',
+          'set-cookie2',
+        ].includes(lowerKey)
       ) {
         res.setHeader(key, value);
       }
     });
-
-    // Forward the response body
     const responseBody = await fetchResponse.arrayBuffer();
     res.end(Buffer.from(responseBody));
   } catch (error) {
-    console.error('Error proxying to Sentry:', error);
-    res.statusCode = 502;
-    res.end('Bad Gateway: Failed to proxy to Sentry');
+    console.error('Error in Sentry tunnel:', error);
+    finish(res, 502, 'Bad Gateway: Failed to proxy to Sentry');
   }
+}
+
+/**
+ * @param {{ dsn?: string }} [options]
+ */
+export function sentryTunnelPlugin(options = {}) {
+  return {
+    name: 'sentry-tunnel',
+    configureServer(server) {
+      server.middlewares.use('/api/sentry-tunnel', (req, res) => {
+        void handleSentryTunnel(req, res, options);
+      });
+    },
+  };
 }

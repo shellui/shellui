@@ -135,6 +135,9 @@ export function buildShellContentSecurityPolicy(opts = {}) {
       // ignore invalid marketplace api url
     }
   }
+  for (const extra of opts.serviceOrigins ?? []) {
+    if (extra) connectParts.push(extra);
+  }
   if (opts.aiEnabled) {
     for (const extra of AI_CSP_CONNECT_SRC) {
       connectParts.push(extra);
@@ -177,6 +180,27 @@ export function buildShellContentSecurityPolicy(opts = {}) {
 
 const DEFAULT_MARKETPLACE_API_URL = 'https://api.marketplace.shellui.com';
 
+/** Origin of an absolute http(s) URL, or null. */
+function httpOrigin(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Hosts the shell calls in production: storage, AI service, and the Sentry ingest origin. */
+function configuredServiceOrigins(shelluiConfig) {
+  return [
+    httpOrigin(shelluiConfig?.storage?.url),
+    httpOrigin(shelluiConfig?.aiService?.url),
+    httpOrigin(shelluiConfig?.sentry?.dsn),
+  ].filter(Boolean);
+}
+
 /** The API a shell calls when Shellui Marketplace is on, or null. */
 function marketplaceApiUrlOf(marketplace) {
   if (marketplace === true) return DEFAULT_MARKETPLACE_API_URL;
@@ -188,13 +212,17 @@ function marketplaceApiUrlOf(marketplace) {
 
 /**
  * Resolve CSP header names/values from shellui config.
- * Default: report-only (staged rollout).
+ * Production builds enforce, including `frame-ancestors 'self'`.
+ * `shellui start` and other dev commands stay report-only.
+ * `security.csp.enforce: false` keeps report-only in production.
  * @param {object} shelluiConfig
- * @param {object} cspOpts - passed to buildShellContentSecurityPolicy
+ * @param {object} cspOpts - passed to buildShellContentSecurityPolicy, plus `mode`
  */
 export function resolveShellCspHeaders(shelluiConfig, cspOpts = {}) {
   const cspConfig = shelluiConfig?.security?.csp ?? {};
-  const enforce = cspConfig.enforce === true;
+  const mode = cspOpts.mode === 'production' ? 'production' : 'development';
+  const enforce =
+    cspConfig.enforce === true || (mode === 'production' && cspConfig.enforce !== false);
   const reportOnly = cspConfig.reportOnly !== false && !enforce;
   const aiEnabled =
     cspOpts.aiEnabled !== undefined
@@ -206,6 +234,7 @@ export function resolveShellCspHeaders(shelluiConfig, cspOpts = {}) {
     nonce: cspOpts.nonce,
     backendUrl: cspOpts.backendUrl ?? shelluiConfig?.backend?.url,
     connectSrc: cspOpts.connectSrc ?? cspConfig.connectSrc,
+    serviceOrigins: configuredServiceOrigins(shelluiConfig),
     frameSrc: cspOpts.frameSrc ?? cspConfig.frameSrc,
     reportUri: cspOpts.reportUri ?? cspConfig.reportUri,
     aiEnabled,
@@ -220,4 +249,22 @@ export function resolveShellCspHeaders(shelluiConfig, cspOpts = {}) {
     headers['Content-Security-Policy-Report-Only'] = policy;
   }
   return headers;
+}
+
+/**
+ * Netlify-style `_headers` body for a production build.
+ * @param {Record<string, string>} headers
+ */
+/** `enforcing` when the file sets Content-Security-Policy, otherwise `report-only`. */
+export function describeShellCspHeaderMode(headers) {
+  return headers['Content-Security-Policy'] ? 'enforcing' : 'report-only';
+}
+
+export function formatShellCspHeadersFile(headers) {
+  const lines = ['/*'];
+  for (const [name, value] of Object.entries(headers)) {
+    if (value) lines.push(`  ${name}: ${value}`);
+  }
+  lines.push('');
+  return lines.join('\n');
 }

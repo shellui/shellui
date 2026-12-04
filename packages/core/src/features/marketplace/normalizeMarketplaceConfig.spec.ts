@@ -39,6 +39,14 @@ describe('normalizeMarketplaceConfig', () => {
     });
   });
 
+  it('keeps allowedApiOrigins as origins', () => {
+    expect(
+      normalizeMarketplaceConfig({
+        allowedApiOrigins: ['https://mkt.example/api', 'not a url'],
+      })?.allowedApiOrigins,
+    ).toEqual(['https://mkt.example']);
+  });
+
   it('stays off when marketplace is omitted or false', () => {
     expect(normalizeMarketplaceConfig(undefined)).toBeNull();
     expect(normalizeMarketplaceConfig(false)).toBeNull();

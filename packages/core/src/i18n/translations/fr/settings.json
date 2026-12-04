@@ -890,7 +890,7 @@
       "uninstallHint": "La retire de votre barre latérale et de Mes applications.",
       "capability": {
         "ui": "Afficher des notifications, boîtes de dialogue, fenêtres modales et panneaux.",
-        "navigate": "Ouvrir d'autres pages de ce shell.",
+        "navigate": "Ouvrir des pages dans cette application.",
         "storage": "Lire et enregistrer des fichiers dans le stockage que vous choisissez.",
         "ai": "Envoyer des requêtes à l'IA de ce shell."
       }
