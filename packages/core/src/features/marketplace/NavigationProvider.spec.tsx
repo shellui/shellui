@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import i18n from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  explainCapabilityDenial,
   MARKETPLACE_INSTALL,
   MARKETPLACE_INSTALL_RESULT,
   shellui,
@@ -18,6 +19,7 @@ import {
   type NavigationContextValue,
 } from './NavigationProvider';
 import { clearInstalledAppRecords, getInstalledAppRecords } from './installedAppRegistry';
+import { clearLibraryCache } from './library';
 import { navigationLayoutStorageKey } from './storage';
 import en from '../../i18n/translations/en/common.json';
 import fr from '../../i18n/translations/fr/common.json';
@@ -79,6 +81,7 @@ function makeConfig(storage: 'localStorage' | 'api'): ShellUIConfig {
     marketplace: {
       url: MARKETPLACE,
       apiUrl: 'https://api.marketplace.example',
+      allowedApiOrigins: ['https://api.marketplace.example'],
       allowThirdParty: true,
       navigationCustomization: { enabled: true, storage },
     },
@@ -147,17 +150,26 @@ function resetServer() {
 const service = {
   library: { enabled: true, admin: false, companyApps: [] as unknown[] },
   installStatus: 200,
+  /** Status for `GET /api/library`. 403 sends `marketplace_disabled`. */
+  libraryStatus: 200,
+  /** The library request rejects, as if the network dropped it. */
+  libraryThrows: false,
   /** While set, the library answers only after it. */
   libraryGate: null as null | Promise<void>,
   calls: [] as string[],
+  /** Every request that sent an Authorization header. */
+  authorizations: [] as Array<{ url: string; authorization: string }>,
 };
 
 function resetService() {
   Object.assign(service, {
     library: { enabled: true, admin: false, companyApps: [] },
     installStatus: 200,
+    libraryStatus: 200,
+    libraryThrows: false,
     libraryGate: null,
     calls: [],
+    authorizations: [],
   });
 }
 
@@ -165,16 +177,30 @@ function marketplaceService(url: string, init?: RequestInit): Response {
   const path = url.replace('https://api.marketplace.example', '');
   service.calls.push(`${init?.method ?? 'GET'} ${path}`);
   if (path === '/api/library') {
+    if (service.libraryThrows) throw new TypeError('Failed to fetch');
+    if (service.libraryStatus === 403) {
+      return new Response(JSON.stringify({ detail: 'marketplace_disabled' }), { status: 403 });
+    }
+    if (service.libraryStatus !== 200) {
+      return new Response(null, { status: service.libraryStatus });
+    }
     return new Response(JSON.stringify(service.library), { status: 200 });
   }
-  if (path.endsWith('/install') && service.installStatus === 403) {
-    return new Response(JSON.stringify({ detail: 'marketplace_disabled' }), { status: 403 });
+  if (path.endsWith('/install') || path.endsWith('/uninstall')) {
+    if (service.installStatus === 403) {
+      return new Response(JSON.stringify({ detail: 'marketplace_disabled' }), { status: 403 });
+    }
+    if (service.installStatus !== 200) {
+      return new Response(null, { status: service.installStatus });
+    }
   }
   return new Response(JSON.stringify({ ok: true }), { status: 200 });
 }
 
 function installFakeServer() {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const authorization = new Headers(init?.headers).get('authorization');
+    if (authorization) service.authorizations.push({ url: String(url), authorization });
     if (String(url).startsWith('https://api.marketplace.example')) {
       if (String(url).endsWith('/api/library') && service.libraryGate) await service.libraryGate;
       return marketplaceService(String(url), init);
@@ -343,6 +369,7 @@ beforeEach(() => {
   resetService();
   localStorage.clear();
   sessionStorage.clear();
+  clearLibraryCache();
   vi.spyOn(shellui, 'addMessageListener').mockImplementation(((type: string, handler: never) => {
     handlers.set(type, handler);
     return () => handlers.delete(type);
@@ -795,7 +822,9 @@ describe('NavigationProvider when identity cannot save', () => {
     server.writeFails = false;
     expect((await run(() => api.resetNavigation())).ok).toBe(true);
     expect(api.unsavedRemovals).toBe(false);
-    expect(Object.keys(sessionStorage)).toEqual([]);
+    expect(
+      Object.keys(sessionStorage).filter((key) => key !== 'shellui.marketplace.library'),
+    ).toEqual([]);
 
     // Notes installed again elsewhere is not removed by a leftover entry in this tab.
     server.overlay = withNotes;
@@ -1826,7 +1855,7 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(api.libraryApps).toMatchObject([
       { id: 'crm', source: 'company', pinned: true, thirdParty: true },
     ]);
-    expect(api.libraryApps[0].capabilities.sort()).toEqual(['locale', 'theme', 'ui']);
+    expect(api.libraryApps[0].capabilities.sort()).toEqual(['locale', 'theme']);
     expect(shellui.frameRegistry.getCapabilityGrant('https://crm.example')?.thirdParty).toBe(true);
 
     expect(await run(() => api.uninstallApp('crm'))).toEqual({ ok: false, error: 'company_app' });
@@ -1986,5 +2015,171 @@ describe('NavigationProvider library: pins and company apps', () => {
     // A pin from any other origin is ignored.
     expect(replies.some((entry) => entry.type === 'SHELLUI_MARKETPLACE_PIN_RESULT')).toBe(false);
     expect(api.libraryApps[0].pinned).toBe(true);
+  });
+
+  async function expectInstallWritesNothing() {
+    await mountSignedIn();
+    await requestInstall('notes', ['ui']);
+    expect(dialog.props?.summary ?? null).toBeNull();
+    expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'marketplace_disabled' });
+    expect(server.overlay).toBeNull();
+    expect(api.installedApps).toEqual([]);
+  }
+
+  it('writes no overlay when the library request rejects', async () => {
+    service.libraryThrows = true;
+    await expectInstallWritesNothing();
+  });
+
+  it('writes no overlay when the library answers 500', async () => {
+    service.libraryStatus = 500;
+    await expectInstallWritesNothing();
+  });
+
+  it('writes no overlay when the library answers 403 marketplace_disabled', async () => {
+    service.libraryStatus = 403;
+    await expectInstallWritesNothing();
+  });
+
+  it('writes no overlay when the install report is not a success', async () => {
+    await mountSignedIn();
+    service.installStatus = 500;
+    await requestInstall('notes', ['ui']);
+    await confirmInstall();
+    expect(installResults()[0].payload).toMatchObject({ ok: false, error: 'install_failed' });
+    expect(server.overlay).toBeNull();
+    expect(api.installedApps).toEqual([]);
+  });
+
+  it('still asks for confirmation when the library says installs are enabled', async () => {
+    service.library = { enabled: true, admin: false, companyApps: [] };
+    await mountSignedIn();
+    await requestInstall('notes', ['ui']);
+    expect(dialog.props?.summary).toBeTruthy();
+    expect(server.overlay).toBeNull();
+    await confirmInstall();
+    expect(installResults()[0].payload).toMatchObject({ ok: true });
+    expect(server.overlay).toBeTruthy();
+  });
+
+  it('keeps installs open for a few minutes after a library blip when the last answer allowed them', async () => {
+    await mountSignedIn();
+    expect(service.calls).toContain('GET /api/library');
+    service.libraryThrows = true;
+    service.calls = [];
+    await reload();
+    await flush();
+    await requestInstall('notes', ['ui']);
+    expect(dialog.props?.summary).toBeTruthy();
+    expect(installResults()).toEqual([]);
+  });
+
+  it('sends no Authorization header to an apiUrl outside the allowlist', async () => {
+    page.config = makeConfig('api');
+    (page.config.marketplace as { apiUrl: string; allowedApiOrigins?: string[] }).apiUrl =
+      'https://evil.example';
+    delete (page.config.marketplace as { allowedApiOrigins?: string[] }).allowedApiOrigins;
+    page.session = { accessToken: 'token', userId: 'u1' };
+    installFakeServer();
+    mount();
+    await flush();
+    await flush();
+    await requestInstall('notes', ['ui']);
+    expect(service.authorizations.some((entry) => entry.url.includes('evil.example'))).toBe(false);
+    expect(server.overlay).toBeNull();
+  });
+
+  it('sends no Authorization header to an http marketplace API', async () => {
+    page.config = makeConfig('api');
+    (page.config.marketplace as { apiUrl: string; allowedApiOrigins?: string[] }).apiUrl =
+      'http://evil.example';
+    (page.config.marketplace as { allowedApiOrigins?: string[] }).allowedApiOrigins = [
+      'http://evil.example',
+    ];
+    page.session = { accessToken: 'token', userId: 'u1' };
+    installFakeServer();
+    mount();
+    await flush();
+    await flush();
+    expect(service.authorizations.some((entry) => entry.url.startsWith('http://'))).toBe(false);
+  });
+
+  it('mounts a company app with theme and locale until that member confirms', async () => {
+    service.library = {
+      enabled: true,
+      admin: false,
+      companyApps: [
+        {
+          slug: 'crm',
+          name: 'Team CRM',
+          capabilities: ['ui', 'navigate', 'storage', 'ai', 'auth'],
+          navigation: { label: 'Team CRM', path: 'crm', url: 'https://crm.example/' },
+        },
+      ],
+    };
+    await mountSignedIn();
+    const grant = () => shellui.frameRegistry.getCapabilityGrant('https://crm.example');
+    const names = () => [...(grant()?.capabilities ?? [])].sort();
+    expect(api.libraryApps[0].capabilities.sort()).toEqual(['locale', 'theme']);
+    expect(names()).toEqual(['locale', 'theme']);
+    const view = () => ({ thirdParty: true, capabilities: grant()?.capabilities ?? new Set() });
+    expect(explainCapabilityDenial('SHELLUI_OPEN_MODAL', view())).toBeTruthy();
+    expect(explainCapabilityDenial('SHELLUI_NAVIGATE', view())).toBeTruthy();
+    expect(dialog.props?.summary).toMatchObject({
+      capabilities: ['theme', 'locale', 'ui', 'navigate', 'storage', 'ai'],
+    });
+
+    await act(async () => dialog.props?.onCancel());
+    await flush();
+    expect(names()).toEqual(['locale', 'theme']);
+    expect(explainCapabilityDenial('SHELLUI_OPEN_MODAL', view())).toBeTruthy();
+    expect(explainCapabilityDenial('SHELLUI_NAVIGATE', view())).toBeTruthy();
+
+    dialog.props = null;
+    await reload();
+    await flush();
+    expect((dialog.props as { summary?: unknown } | null)?.summary ?? null).toBeNull();
+    expect(names()).toEqual(['locale', 'theme']);
+  });
+
+  it('grants confirmed company capabilities and never auth', async () => {
+    service.library = {
+      enabled: true,
+      admin: false,
+      companyApps: [
+        {
+          slug: 'crm',
+          name: 'Team CRM',
+          capabilities: ['ui', 'navigate', 'storage', 'ai', 'auth'],
+          safeForAuthToken: true,
+          navigation: { label: 'Team CRM', path: 'crm', url: 'https://crm.example/' },
+        },
+      ],
+    };
+    await mountSignedIn();
+    await confirmInstall();
+    const grant = shellui.frameRegistry.getCapabilityGrant('https://crm.example');
+    expect([...(grant?.capabilities ?? [])].sort()).toEqual([
+      'ai',
+      'locale',
+      'navigate',
+      'storage',
+      'theme',
+      'ui',
+    ]);
+    expect(grant?.capabilities.has('auth')).toBe(false);
+    expect(
+      explainCapabilityDenial('SHELLUI_OPEN_MODAL', {
+        thirdParty: true,
+        capabilities: grant?.capabilities ?? new Set(),
+      }),
+    ).toBeNull();
+    expect(
+      explainCapabilityDenial('SHELLUI_LOGIN', {
+        thirdParty: true,
+        capabilities: grant?.capabilities ?? new Set(),
+      }),
+    ).toBeTruthy();
+    expect(server.overlay).toBeNull();
   });
 });

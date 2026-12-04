@@ -45,7 +45,21 @@ import {
   mergeNavigationOverlay,
   type NavigationEntry,
 } from './mergeNavigation';
-import { companyPathMoves, companyRecords, fetchLibrary, reportInstall } from './library';
+import {
+  applyCompanyCapabilityDecision,
+  companyAppNeedsConfirm,
+  companyConfirmSummary,
+  readCompanyCapabilityDecisions,
+  writeCompanyCapabilityDecision,
+} from './companyCapabilities';
+import {
+  fetchLibrary,
+  marketplaceApiAllowsAuthorization,
+  readLibraryCache,
+  reportInstall,
+  companyPathMoves,
+  companyRecords,
+} from './library';
 import { marketplaceOrigin, normalizeMarketplaceConfig } from './normalizeMarketplaceConfig';
 import {
   applyPendingRemovals,
@@ -196,25 +210,33 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     marketplace?.navigationCustomization.enabled !== false && Boolean(marketplace);
 
   // Company library: apps an admin installed for everyone, and whether members may install.
+  // Off until a successful library answer says otherwise.
   const [library, setLibrary] = useState<{ enabled: boolean; apps: unknown[] }>({
-    enabled: true,
+    enabled: false,
     apps: [],
   });
-  const libraryEnabledRef = useRef(true);
+  const libraryEnabledRef = useRef(false);
   libraryEnabledRef.current = library.enabled;
   const apiUrl = marketplace?.apiUrl ?? null;
+  const allowedApiOrigins = marketplace?.allowedApiOrigins;
   useEffect(() => {
-    setLibrary({ enabled: true, apps: [] });
+    setLibrary({ enabled: false, apps: [] });
     const token = tokenRef.current;
     if (!apiUrl || !customizationOn || !signedIn || !token) return;
+    if (!marketplaceApiAllowsAuthorization(apiUrl, allowedApiOrigins)) return;
     let active = true;
-    void fetchLibrary(apiUrl, token).then((result) => {
-      if (active && result) setLibrary({ enabled: result.enabled, apps: result.companyApps });
-    });
+    const scopeAt = scope;
+    void fetchLibrary(apiUrl, token, { scope: scopeAt, allowedOrigins: allowedApiOrigins }).then(
+      (result) => {
+        if (!active) return;
+        const answer = result ?? readLibraryCache(apiUrl, scopeAt);
+        if (answer) setLibrary({ enabled: answer.enabled, apps: answer.companyApps });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [apiUrl, customizationOn, scope, signedIn]);
+  }, [allowedApiOrigins, apiUrl, customizationOn, scope, signedIn]);
   const staticItems = useMemo(
     () =>
       marketplace
@@ -225,7 +247,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         : [],
     [base, marketplace],
   );
-  const companyApps = useMemo<InstalledAppRecord[]>(() => {
+  const catalogCompanyApps = useMemo<InstalledAppRecord[]>(() => {
     if (!marketplace || !customizationOn || library.apps.length === 0) return [];
     return companyRecords(library.apps, {
       allowThirdParty: marketplace.allowThirdParty,
@@ -233,6 +255,25 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       takenPaths: new Set(staticItems.map((item) => item.path)),
     });
   }, [customizationOn, library.apps, marketplace, staticItems]);
+  const [decisionState, setDecisionState] = useState(() => ({
+    scope,
+    decisions: readCompanyCapabilityDecisions(scope),
+  }));
+  const capabilityDecisions = useMemo(
+    () =>
+      decisionState.scope === scope
+        ? decisionState.decisions
+        : readCompanyCapabilityDecisions(scope),
+    [decisionState, scope],
+  );
+  // A company app runs with theme and language until this member confirms the extras.
+  const companyApps = useMemo(
+    () =>
+      catalogCompanyApps.map((app) =>
+        applyCompanyCapabilityDecision(app, capabilityDecisions[app.id]),
+      ),
+    [capabilityDecisions, catalogCompanyApps],
+  );
   // Company apps lived at `crm` before `app/crm`. Their saved hidden state, title, order and
   // section follow them, whichever of the layout and the library arrives first.
   const companyMoves = useMemo(
@@ -581,6 +622,41 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const companyPromptRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!layoutReady || !signedIn || !customizationOn) return;
+    if (companyPromptRef.current || installLockRef.current || pendingRef.current) return;
+    const app = catalogCompanyApps.find((entry) =>
+      companyAppNeedsConfirm(entry, capabilityDecisions[entry.id]),
+    );
+    if (!app) return;
+    companyPromptRef.current = app.id;
+    installLockRef.current = true;
+    const at = scope;
+    const extras = app.capabilities.filter(
+      (capability) => capability !== 'theme' && capability !== 'locale' && capability !== 'auth',
+    );
+    void askConfirm(companyConfirmSummary(app, library.apps)).then((accepted) => {
+      companyPromptRef.current = null;
+      installLockRef.current = false;
+      if (scopeRef.current !== at) return;
+      writeCompanyCapabilityDecision(at, app.id, {
+        status: accepted ? 'granted' : 'declined',
+        capabilities: extras,
+      });
+      setDecisionState({ scope: at, decisions: readCompanyCapabilityDecisions(at) });
+    });
+  }, [
+    askConfirm,
+    capabilityDecisions,
+    catalogCompanyApps,
+    customizationOn,
+    layoutReady,
+    library.apps,
+    scope,
+    signedIn,
+  ]);
+
   /** Answer one install request. An answer meant for an earlier dialog does nothing. */
   const settleConfirm = useCallback((request: PendingConfirm | null, accepted: boolean) => {
     if (!request || pendingRef.current !== request) return;
@@ -607,7 +683,15 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         { removal: { kind: 'uninstall', appId }, removalOnly: true },
       );
       const token = tokenRef.current;
-      if (result.ok && token) void reportInstall(marketplace.apiUrl, token, appId, 'uninstall');
+      if (result.ok && token) {
+        void reportInstall(
+          marketplace.apiUrl,
+          token,
+          appId,
+          'uninstall',
+          marketplace.allowedApiOrigins,
+        );
+      }
       return result;
     },
     [currentOverlay, customizationOn, marketplace, persist],
@@ -819,8 +903,11 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       // cannot queue installs behind a confirmation the person already answered.
       if (installLockRef.current) return fail('queue', 'install_in_progress');
       if (!readyRef.current) return fail('layout', 'layout_loading');
-      // The company turned member installs off. The service refuses them as well.
-      if (!libraryEnabledRef.current) return fail('company', 'marketplace_disabled');
+      // Signed in, member installs stay off until a successful library answer says otherwise.
+      // Signed out, a local install does not ask the company switch.
+      if (tokenRef.current && !libraryEnabledRef.current) {
+        return fail('company', 'marketplace_disabled');
+      }
       installLockRef.current = true;
       let step = 'validate';
       try {
@@ -858,6 +945,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
             token,
             prepared.record.id,
             'install',
+            marketplace.allowedApiOrigins,
           );
           if (!allowed.ok) return fail('company', allowed.error);
           if (scopeRef.current !== at) return fail('company', 'scope_changed');

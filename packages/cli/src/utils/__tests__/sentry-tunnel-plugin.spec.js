@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, expect, test, vi } from 'vitest';
-import { handleSentryTunnel } from '../sentry-tunnel-plugin.js';
+import { SENTRY_TUNNEL_MAX_BODY_BYTES, handleSentryTunnel } from '../sentry-tunnel-plugin.js';
 
 const startSource = fs.readFileSync(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../commands/start.js'),
@@ -33,6 +33,7 @@ function envelope(dsn) {
 async function post(body, options = {}) {
   const req = new EventEmitter();
   req.method = options.method ?? 'POST';
+  req.headers = options.headers ?? {};
   const res = {
     statusCode: 0,
     writableEnded: false,
@@ -44,7 +45,7 @@ async function post(body, options = {}) {
   };
   const pending = handleSentryTunnel(req, res, options);
   if (req.method === 'POST') {
-    if (body) req.emit('data', Buffer.from(body));
+    if (body) req.emit('data', Buffer.isBuffer(body) ? body : Buffer.from(body));
     req.emit('end');
   }
   await pending;
@@ -106,5 +107,29 @@ describe('SH-04 sentry tunnel', () => {
     const res = await post(envelope('https://key@o123.ingest.sentry.io/../secret'), { fetchImpl });
     expect(res.statusCode).toBe(400);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  test('rejects a body over 1 MB with 413 and does not fetch', async () => {
+    const fetchImpl = vi.fn();
+    const res = await post(Buffer.alloc(SENTRY_TUNNEL_MAX_BODY_BYTES + 1), { fetchImpl });
+    expect(res.statusCode).toBe(413);
+    expect(res.endedBody).toBe('Payload Too Large');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  test('does not forward Set-Cookie from the upstream response', async () => {
+    const fetchImpl = vi.fn(async () =>
+      fakeResponse(
+        200,
+        { 'content-type': 'application/json', 'set-cookie': 'sid=secret; HttpOnly' },
+        'ok',
+      ),
+    );
+    const res = await post(envelope('https://key@o123.ingest.sentry.io/789012'), { fetchImpl });
+    expect(res.statusCode).toBe(200);
+    const names = res.setHeader.mock.calls.map((call) => String(call[0]).toLowerCase());
+    expect(names).toContain('content-type');
+    expect(names).not.toContain('set-cookie');
+    expect(JSON.stringify(res.setHeader.mock.calls)).not.toContain('sid=secret');
   });
 });

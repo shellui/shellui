@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import urls from '../../../constants/urls';
-import { DEFAULT_ADMIN_URL } from '../../admin/config';
-import type { NavigationItem, ShellUIConfig } from '../../config/types';
-import { resolveSdkNavigatePath } from './resolveSdkNavigatePath';
+import urls from '../../constants/urls';
+import { DEFAULT_ADMIN_URL } from '../admin/config';
+import type { NavigationItem, ShellUIConfig } from '../config/types';
+import { resolveSdkNavigatePath, resolveThirdPartyNavigatePath } from './resolveSdkNavigatePath';
 
 const navItems: NavigationItem[] = [
   {
@@ -51,5 +51,26 @@ describe('resolveSdkNavigatePath', () => {
 
   it('rejects unconfigured relative paths', () => {
     expect(resolveSdkNavigatePath('/not-configured', config, navItems)).toBeNull();
+  });
+});
+
+describe('resolveThirdPartyNavigatePath', () => {
+  const appPath = 'app/notes';
+
+  it('ignores shell routes and dot segments, and allows descendants of the app route', () => {
+    expect(resolveThirdPartyNavigatePath('/settings', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('/__settings', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('../../../settings', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('/app/notes/../settings', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('/app/notes/%2e%2e/settings', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('/app/notes/%252e%252e/settings', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('/app/notes/%2e/x', appPath)).toBeNull();
+    expect(resolveThirdPartyNavigatePath('/app/notes/x', appPath)).toBe('/app/notes/x');
+    expect(resolveThirdPartyNavigatePath('/app/notes/x?tab=1', appPath)).toBe('/app/notes/x?tab=1');
+  });
+
+  it('leaves the wider shell list to first-party navigation', () => {
+    expect(resolveSdkNavigatePath('/__settings', config, navItems)).toBe('/__settings');
+    expect(resolveSdkNavigatePath('/admin', config, navItems)).toBe('/admin');
   });
 });

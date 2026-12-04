@@ -8,6 +8,12 @@ import { isTauri } from '../../service-worker/register';
 export const DEFAULT_MARKETPLACE_URL = 'https://marketplace.shellui.com';
 export const DEFAULT_MARKETPLACE_API_URL = 'https://api.marketplace.shellui.com';
 
+/**
+ * Official marketplace API origins. The shell may send the access token to these.
+ * Add a regional API origin here when Shellui publishes one.
+ */
+export const OFFICIAL_MARKETPLACE_API_ORIGINS = [DEFAULT_MARKETPLACE_API_URL] as const;
+
 export const MARKETPLACE_NAV_PATH = 'marketplace';
 /** Sidebar label. The page and dialogs still say Shellui Marketplace. */
 export const MARKETPLACE_NAV_LABEL = { en: 'Marketplace', fr: 'Marketplace' };
@@ -35,6 +41,23 @@ function storageMode(value: unknown): NavigationStorageMode {
   return 'auto';
 }
 
+/** Origins from `marketplace.allowedApiOrigins`. Invalid entries are dropped. */
+function allowedApiOrigins(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const origins: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string') continue;
+    try {
+      const url = new URL(entry.trim());
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+      origins.push(url.origin);
+    } catch {
+      // Skip a value that is not an absolute URL.
+    }
+  }
+  return [...new Set(origins)];
+}
+
 /** The desktop build target, or a desktop package running a plain web build. */
 function isDesktopTarget(): boolean {
   if (typeof __SHELLUI_TARGET__ !== 'undefined' && __SHELLUI_TARGET__ === 'tauri') return true;
@@ -56,10 +79,12 @@ export function normalizeMarketplaceConfig(
   const input: MarketplaceConfig = value === true ? {} : value;
   const nav = input.navigationCustomization ?? {};
   const apiUrl = cleanHttpUrl(nav.apiUrl);
+  const origins = allowedApiOrigins(input.allowedApiOrigins);
   return {
     url: cleanHttpUrl(input.url) ?? DEFAULT_MARKETPLACE_URL,
     apiUrl: cleanHttpUrl(input.apiUrl) ?? DEFAULT_MARKETPLACE_API_URL,
     allowThirdParty: input.allowThirdParty ?? true,
+    ...(origins.length ? { allowedApiOrigins: origins } : {}),
     navigationCustomization: {
       enabled: nav.enabled ?? true,
       storage: storageMode(nav.storage),

@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { shellui } from '@shellui/sdk';
+import {
+  findThirdPartyAppForFrameSrc,
+  getInstalledAppRecords,
+} from '../marketplace/installedAppRegistry';
 import type { NavigationItem } from '../config/types';
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from '../../components/ui/drawer';
 import type { WithFadeFromProps, WithoutFadeFromProps } from 'vaul';
@@ -13,7 +17,7 @@ import { useNavigationItems } from '../../routes/hooks/useNavigationItems';
 import { useConfig } from '../config/useConfig';
 import { useIsMobile } from '../../hooks/use-mobile';
 import { findOverlayNavigationItem, flattenNavigationItems, resolveLocalizedString } from './utils';
-import { resolveSdkNavigatePath } from './resolveSdkNavigatePath';
+import { resolveSdkNavigatePath, resolveThirdPartyNavigatePath } from './resolveSdkNavigatePath';
 import {
   DYNAMIC_DRAWER_PENDING_PX,
   DYNAMIC_OVERLAY_MEASURE_WIDTH_PX,
@@ -178,6 +182,29 @@ function OverlayIframe({
   );
 }
 
+/**
+ * `undefined` when the sender is not a third-party app (the shell list applies).
+ * A string is that app's route. `null` means a third-party origin we cannot pin to one app.
+ */
+function thirdPartyNavigatePath(event: MessageEvent): string | null | undefined {
+  const apps = getInstalledAppRecords().filter(
+    (app) => app.thirdParty && app.origin === event.origin,
+  );
+  if (apps.length === 0) return undefined;
+  const source = event.source as Window | null;
+  const uuid = source ? shellui.frameRegistry.getUuidByIframe(source) : undefined;
+  const iframe = uuid
+    ? shellui.frameRegistry.getAllIframes().find(([id]) => id === uuid)?.[1]
+    : undefined;
+  const src = iframe?.src?.trim();
+  if (src) {
+    const match = findThirdPartyAppForFrameSrc(src);
+    if (match && match.origin === event.origin) return match.path;
+  }
+  if (apps.length === 1) return apps[0].path;
+  return null;
+}
+
 /** Renders modal and drawer overlays and handles SHELLUI_OPEN_MODAL / SHELLUI_NAVIGATE. */
 export const OverlayShell = ({ children }: OverlayShellProps) => {
   const location = useLocation();
@@ -269,25 +296,30 @@ export const OverlayShell = ({ children }: OverlayShellProps) => {
   }, [closeDrawer]);
 
   useEffect(() => {
-    const cleanup = shellui.addMessageListener('SHELLUI_NAVIGATE', (data) => {
+    const cleanup = shellui.addMessageListener('SHELLUI_NAVIGATE', (data, event) => {
       const payload = data.payload as { url?: string };
       const rawUrl = payload?.url;
       if (typeof rawUrl !== 'string' || !rawUrl.trim()) return;
 
-      closeModal();
-      closeDrawer();
-
-      const resolvedPath = resolveSdkNavigatePath(rawUrl, config, navigationItems);
-      if (resolvedPath) {
-        navigate(resolvedPath);
-      } else {
+      const appPath = thirdPartyNavigatePath(event);
+      if (appPath === null) return;
+      const resolvedPath = appPath
+        ? resolveThirdPartyNavigatePath(rawUrl, appPath)
+        : resolveSdkNavigatePath(rawUrl, config, navigationItems);
+      if (!resolvedPath) {
+        if (appPath) return;
         shellui.toast({
           type: 'error',
           title: t('navigationError') ?? 'Navigation error',
           description:
             t('navigationNotAllowed') ?? 'This URL is not configured in the app navigation.',
         });
+        return;
       }
+
+      closeModal();
+      closeDrawer();
+      navigate(resolvedPath);
     });
     return () => cleanup();
   }, [navigate, closeModal, closeDrawer, config, navigationItems, t]);

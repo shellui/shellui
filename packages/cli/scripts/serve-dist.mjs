@@ -53,7 +53,7 @@ function getMimeType(filePath) {
 
 function securityHeaders() {
   if (!shelluiConfig) return {};
-  return resolveShellCspHeaders(shelluiConfig, { useScriptHash: true });
+  return resolveShellCspHeaders(shelluiConfig, { useScriptHash: true, mode: 'production' });
 }
 
 function serveFile(filePath, res) {
