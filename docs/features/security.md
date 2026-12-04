@@ -131,7 +131,7 @@ Default policy characteristics:
 
 A production build enforces **`Content-Security-Policy`**, including `frame-ancestors 'self'`. Another site cannot put the shell in an iframe. Set `security.csp.enforce` to false to keep the header report-only. `shellui build` writes the header to `dist/web/_headers`. GitHub Pages ignores that file. Send the header from nginx, a Docker image, or the proxy in front of the shell. `serve:dist` sends it. `shellui start` and other dev commands send **`Content-Security-Policy-Report-Only`** so a local playground can still load.
 
-Firefox does not name the parent of a third-party frame. Set `security.allowedMessageOrigins` to the shell origin so that frame can post messages.
+Firefox does not name the parent of a third-party frame. Child apps using `@shellui/sdk` need `init({ allowedMessageOrigins: ['<shell origin>'] })`.
 
 To keep report-only on a production build:
 
