@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import nodePath from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import example from '../../schemas/shell-navigation-overlay.v1.example.json';
 import schema from '../../schemas/navigation-overlay.v1.json';
@@ -268,6 +271,29 @@ describe('reserved paths and hosts', () => {
     for (const host of ['notes.example.com', '8.8.8.8', '172.32.0.1']) {
       expect(isPrivateOrLoopbackHost(host)).toBe(false);
     }
+  });
+
+  it('SH-08 rejects literal loopback and RFC1918 URLs and documents the DNS limit', () => {
+    for (const url of ['https://127.0.0.1/', 'https://10.0.0.1/']) {
+      const app = {
+        ...clone(example.installedApps[0]),
+        url,
+        origin: new URL(url).origin,
+      };
+      expect(validateInstalledApp(app, context)).toMatchObject({
+        ok: false,
+        error: 'localhost_not_allowed',
+      });
+    }
+    const docPath = nodePath.resolve(
+      nodePath.dirname(fileURLToPath(import.meta.url)),
+      '../../../../docs/features/marketplace.md',
+    );
+    const doc = fs.readFileSync(docPath, 'utf8');
+    expect(doc).toContain('DNS is not checked');
+    expect(doc).toContain('does not look up DNS');
+    expect(doc).toContain('DNS can change after install');
+    expect(doc).toContain('loopback or private address');
   });
 
   it('accepts localhost only when development allows it', () => {

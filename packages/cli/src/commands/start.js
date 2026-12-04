@@ -76,7 +76,8 @@ async function startServer(root, cwd, shouldOpen = false, host = false) {
       react(),
       createShelluiConfigPlugin(config),
       serviceWorkerDevPlugin(corePackagePath, coreSrcPath, projectRoot),
-      sentryTunnelPlugin(),
+      // Allowlist is *.ingest.sentry.io or config.sentry.dsn, including --host.
+      sentryTunnelPlugin({ dsn: config?.sentry?.dsn }),
       authBffPlugin(config),
       shellCspPlugin(config),
       desktopDevLinkPlugin(config),

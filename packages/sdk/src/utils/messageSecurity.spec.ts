@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { ShellUISDK } from '../index.js';
 import { FrameRegistry } from './frameRegistry.js';
 import {
   MessageSecurityPolicy,
@@ -91,6 +92,17 @@ describe('MessageSecurityPolicy', () => {
     } as MessageEvent;
 
     expect(policy.isTrustedInboundMessage(event, null, 'SHELLUI_ACTIONS_SET')).toBe(true);
+  });
+
+  it('SH-07 treats a null source as untrusted', () => {
+    const event = {
+      origin: 'https://app.example.com',
+      source: null,
+      data: { type: 'SHELLUI_DIALOG_OK', payload: { id: 'dlg-1' } },
+    } as MessageEvent;
+
+    expect(policy.isTrustedInboundMessage(event, null, 'SHELLUI_DIALOG_OK')).toBe(false);
+    expect(policy.classifySource(event, null)).toBe('untrusted');
   });
 
   it('allows parent source for shell → companion responses', () => {
@@ -429,7 +441,7 @@ describe('explainUntrustedInboundMessage', () => {
     expect(policy.isTrustedInboundMessage(event, null, 'SHELLUI_SETTINGS')).toBe(true);
   });
 
-  it('still accepts non-settings parent messages when the parent origin is unknown', () => {
+  it('SH-07 drops a parent message when the parent origin is not verified', () => {
     const parentWin = {} as Window;
     const companionWin = {
       location: { origin: 'http://localhost:5173' },
@@ -445,6 +457,90 @@ describe('explainUntrustedInboundMessage', () => {
       data: { type: 'SHELLUI_LAYOUT_CHROME' },
     } as MessageEvent;
 
+    expect(policy.isTrustedInboundMessage(event, null, 'SHELLUI_LAYOUT_CHROME')).toBe(false);
+    expect(policy.explainUntrustedInboundMessage(event, null, 'SHELLUI_LAYOUT_CHROME')).toMatch(
+      /verified parent origin/,
+    );
+  });
+
+  it('accepts a non-settings parent message when the origin matches the parent', () => {
+    const parentWin = {} as Window;
+    const companionWin = {
+      location: { origin: 'http://localhost:5173' },
+      parent: parentWin,
+    } as Window;
+    vi.stubGlobal('window', companionWin);
+    vi.stubGlobal('document', {
+      referrer: '',
+      location: { ancestorOrigins: { 0: 'http://localhost:4000', length: 1 } },
+    });
+
+    const policy = new MessageSecurityPolicy();
+    const event = {
+      origin: 'http://localhost:4000',
+      source: parentWin,
+      data: { type: 'SHELLUI_LAYOUT_CHROME' },
+    } as MessageEvent;
+
     expect(policy.isTrustedInboundMessage(event, null, 'SHELLUI_LAYOUT_CHROME')).toBe(true);
+  });
+});
+
+describe('SH-07 parent SHELLUI_DIALOG_OK', () => {
+  afterEach(() => {
+    clearParentTargetOriginHints();
+    vi.unstubAllGlobals();
+  });
+
+  it('drops https://evil.example and delivers the real parent only when the callback id matches', () => {
+    const parentWin = {} as Window;
+    const listeners = new Map<string, Set<(event: MessageEvent) => void>>();
+    const companion = {
+      location: {
+        origin: 'https://companion.example',
+        pathname: '/',
+        search: '',
+        hash: '',
+      },
+      parent: parentWin,
+      addEventListener(type: string, fn: (event: MessageEvent) => void) {
+        const bucket = listeners.get(type) ?? new Set<(event: MessageEvent) => void>();
+        bucket.add(fn);
+        listeners.set(type, bucket);
+      },
+      removeEventListener(type: string, fn: (event: MessageEvent) => void) {
+        listeners.get(type)?.delete(fn);
+      },
+    } as unknown as Window;
+    vi.stubGlobal('window', companion);
+    vi.stubGlobal('document', {
+      referrer: '',
+      location: { ancestorOrigins: { 0: 'https://shell.example', length: 1 } },
+      querySelectorAll: () => [],
+    });
+
+    const sdk = new ShellUISDK();
+    sdk.messageListenerRegistry.setupGlobalListener();
+    (sdk as unknown as { _setupCallbackListeners(): void })._setupCallbackListeners();
+    const onOk = vi.fn();
+    sdk.callbackRegistry.register('dlg-1', { action: onOk });
+
+    const dispatch = (origin: string, payload: { id?: string }) => {
+      const event = {
+        origin,
+        source: parentWin,
+        data: { type: 'SHELLUI_DIALOG_OK', payload, to: [] },
+      } as MessageEvent;
+      listeners.get('message')?.forEach((fn) => fn(event));
+    };
+
+    dispatch('https://evil.example', { id: 'dlg-1' });
+    expect(onOk).not.toHaveBeenCalled();
+
+    dispatch('https://shell.example', {});
+    expect(onOk).not.toHaveBeenCalled();
+
+    dispatch('https://shell.example', { id: 'dlg-1' });
+    expect(onOk).toHaveBeenCalledTimes(1);
   });
 });
