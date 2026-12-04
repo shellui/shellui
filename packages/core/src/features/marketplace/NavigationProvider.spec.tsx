@@ -2026,6 +2026,24 @@ describe('NavigationProvider library: pins and company apps', () => {
     expect(api.installedApps).toEqual([]);
   }
 
+  it('reads the company switch again when the tab becomes visible', async () => {
+    await mountSignedIn();
+    await requestInstall('notes', ['ui']);
+    expect(dialog.props?.summary).toBeTruthy();
+    await act(async () => dialog.props?.onCancel());
+    service.library = { enabled: false, admin: false, companyApps: [] };
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush();
+    await requestInstall('notes', ['ui']);
+    const results = installResults();
+    expect(results[results.length - 1]?.payload).toMatchObject({
+      ok: false,
+      error: 'marketplace_disabled',
+    });
+  });
+
   it('writes no overlay when the library request rejects', async () => {
     service.libraryThrows = true;
     await expectInstallWritesNothing();

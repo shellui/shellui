@@ -189,6 +189,7 @@ export async function handleSentryTunnel(req, res, options = {}) {
           'keep-alive',
           'location',
           'set-cookie',
+          'set-cookie2',
         ].includes(lowerKey)
       ) {
         res.setHeader(key, value);

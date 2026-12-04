@@ -18,6 +18,22 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.9.7] - 2026-12-04
+
+### 🚨 Changed
+
+- **Breaking:** a production build enforces `frame-ancestors 'self'`. Another site cannot embed the shell in an iframe. Set `security.csp.enforce` to false to keep the header report-only. `shellui start` stays report-only.
+- Production `connect-src` includes `storage.url`, `aiService.url`, and the host of `sentry.dsn`. Add more hosts with `security.csp.connectSrc`.
+- `shellui build` writes `dist/web/_headers`. GitHub Pages ignores that file. Send the header from nginx, a Docker image, or a proxy. `serve:dist` sends it.
+- Firefox does not name the parent of a third-party frame. Set `security.allowedMessageOrigins` to the shell origin so that frame can post messages.
+
+### 🔒 Security
+
+- A company app's extra capabilities stay with the origin the member confirmed. A new origin asks again.
+- The shell reads the company install switch again when the tab becomes visible or gains focus.
+- The library request uses `redirect: 'error'`.
+- The dev Sentry tunnel does not forward `Set-Cookie2`.
+
 ## [0.9.6] - 2026-12-04
 
 ### 🔒 Security
