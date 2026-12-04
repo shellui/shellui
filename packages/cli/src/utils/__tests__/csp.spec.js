@@ -105,9 +105,9 @@ describe('resolveShellCspHeaders', () => {
       { mode: 'production' },
     );
     expect(describeShellCspHeaderMode(headers)).toBe('report-only');
-    expect(
-      describeShellCspHeaderMode(resolveShellCspHeaders({}, { mode: 'production' })),
-    ).toBe('enforcing');
+    expect(describeShellCspHeaderMode(resolveShellCspHeaders({}, { mode: 'production' }))).toBe(
+      'enforcing',
+    );
   });
 
   it('lets a self-hoster turn enforce off in production', () => {
