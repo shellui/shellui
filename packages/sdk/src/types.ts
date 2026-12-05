@@ -119,8 +119,8 @@ export interface SettingsHosting {
  * The admin app reads `apiUrl` to manage company apps.
  */
 export interface SettingsMarketplace {
-  /** Directory page loaded in the shell. */
-  url: string;
+  /** Directory page loaded in the shell. Absent in an embedded child frame. */
+  url?: string;
   /** marketplace-service base URL (no trailing slash). */
   apiUrl: string;
 }

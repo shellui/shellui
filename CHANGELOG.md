@@ -18,6 +18,12 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### ✨ Feature
+
+- `ShelluiFrame` and `createAppFrame` take a `marketplace` URL for the child. The shell forwards it as `settings.marketplace.apiUrl` only when its origin is in `childFrames.serviceOrigins`. Admin embedded in a host app such as the dashboard can now show its Marketplace section. `settings.marketplace.url` is absent in a child frame.
+
 ## [0.10.0] - 2026-12-04
 
 ### 🚨 Changed

@@ -21,7 +21,8 @@ export type ChildFrameEntry = {
   rejectedServices: ChildFrameServiceKey[];
 };
 
-export type ChildFrameServiceKey = 'email' | 'storage' | 'files' | 'hosting' | 'aiService';
+export type ChildFrameServiceKey =
+  'email' | 'storage' | 'files' | 'hosting' | 'aiService' | 'marketplace';
 export type ChildFrameServices = Record<ChildFrameServiceKey, string | null>;
 const SERVICE_KEYS: readonly ChildFrameServiceKey[] = [
   'email',
@@ -29,6 +30,7 @@ const SERVICE_KEYS: readonly ChildFrameServiceKey[] = [
   'files',
   'hosting',
   'aiService',
+  'marketplace',
 ];
 
 export type ChildFrameRegistration =
@@ -79,6 +81,7 @@ export function resolveChildFrameServices(
     files: null,
     hosting: null,
     aiService: null,
+    marketplace: null,
   };
   const rejected: ChildFrameServiceKey[] = [];
   for (const key of SERVICE_KEYS) {

@@ -165,6 +165,8 @@ export const buildSettingsForPropagation = (
      * Child frames, configured foreign-origin apps, and third-party apps stay `null`.
      */
     includeMarketplace?: boolean;
+    /** A child frame gets only the API URL, and only when its host passed one that is allowed. */
+    marketplaceApiUrl?: string | null;
   },
 ): Settings => {
   if (options?.thirdParty) {
@@ -247,7 +249,11 @@ export const buildSettingsForPropagation = (
     ...result,
     storage: propagateStorage(storageSource),
     hosting: propagateHosting(hostingSource),
-    marketplace: options?.includeMarketplace ? propagateMarketplace(config) : null,
+    marketplace: options?.includeMarketplace
+      ? propagateMarketplace(config)
+      : options?.marketplaceApiUrl
+        ? { apiUrl: options.marketplaceApiUrl }
+        : null,
     email: propagateEmail(emailSource),
     aiService: propagateAiService(aiServiceSource),
   };

@@ -167,6 +167,8 @@ export type FrameAuthPropagationOptions = {
   thirdParty?: { ai: boolean };
   /** Marketplace URLs, only for shell-owned or admin top-level frames. */
   includeMarketplace?: boolean;
+  /** marketplace-service URL the host passed and `serviceOrigins` allowed, for a child frame. */
+  marketplaceApiUrl?: string | null;
 };
 
 function toPropagationOptions(delivery: FrameAuthDelivery): FrameAuthPropagationOptions {
@@ -243,7 +245,7 @@ export function childFrameAuthPropagationOptions(input: {
   identity: ResolvedAppBackend | null;
   getAppSession: (key: string) => AuthSession | null;
   services?: Partial<
-    Record<'email' | 'storage' | 'files' | 'hosting' | 'aiService', string | null>
+    Record<'email' | 'storage' | 'files' | 'hosting' | 'aiService' | 'marketplace', string | null>
   > | null;
 }): FrameAuthPropagationOptions {
   const { identity, getAppSession } = input;
@@ -268,5 +270,6 @@ export function childFrameAuthPropagationOptions(input: {
       },
     }),
     includeMarketplace: false,
+    marketplaceApiUrl: allowed.marketplace ?? null,
   };
 }

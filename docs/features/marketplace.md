@@ -90,7 +90,7 @@ Signed in, the shell reports each install to `POST {marketplace.apiUrl}/api/apps
 
 The CLI adds the `marketplace.apiUrl` origin to the shell CSP `connect-src`.
 
-Admin reads `settings.marketplace.apiUrl`, which the shell sends only to shell-owned and admin top-level frames, and shows a Marketplace section where company admins choose whether this service records member installs and which company apps every member gets.
+Admin reads `settings.marketplace.apiUrl` and shows a Marketplace section where company admins choose whether this service records member installs and which company apps every member gets. The shell sends it to shell-owned and admin top-level frames. A host app that embeds admin passes `marketplace` to `ShelluiFrame` instead (see [App frames](./app-frames.md)).
 
 ## My applications
 
