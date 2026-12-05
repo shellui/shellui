@@ -892,6 +892,17 @@ describe('buildSettingsForPropagation marketplace', () => {
     expect(settings.marketplace).toBeNull();
   });
 
+  it('sends a child frame only the API URL its host passed', () => {
+    const settings = buildSettingsForPropagation(baseSettings, config, 'en', {
+      ...childFrameAuthPropagationOptions({
+        identity: null,
+        getAppSession: () => null,
+        services: { marketplace: 'https://api.market.example.com' },
+      }),
+    });
+    expect(settings.marketplace).toEqual({ apiUrl: 'https://api.market.example.com' });
+  });
+
   it('never sends them to a third-party app', () => {
     const settings = buildSettingsForPropagation(baseSettings, config, 'en', {
       thirdParty: { ai: false },

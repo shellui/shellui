@@ -46,6 +46,8 @@ export type AppFrameServices = {
   files?: string | null;
   hosting?: string | null;
   aiService?: string | null;
+  /** marketplace-service URL, sent to the child as `settings.marketplace.apiUrl`. */
+  marketplace?: string | null;
 };
 
 export type ChildFrameRegisterPayload = {
@@ -70,6 +72,8 @@ export type AppFrameOptions = {
   hosting?: string | null;
   /** ai-service URL for the child. Must be allowed by `childFrames.serviceOrigins`. */
   aiService?: string | null;
+  /** marketplace-service URL for the child. Must be allowed by `childFrames.serviceOrigins`. */
+  marketplace?: string | null;
   /** Called when the child app changes its own URL. */
   onNavigate?: (location: ShellUIUrlPayload) => void;
   /** Called each time the child app finishes Shellui init (`SHELLUI_INITIALIZED`). */
@@ -123,7 +127,7 @@ function cleanBackend(backend: AppFrameBackend | null | undefined): AppFrameBack
 
 function cleanServices(options: AppFrameOptions): AppFrameServices | undefined {
   const services: AppFrameServices = {};
-  for (const key of ['email', 'storage', 'files', 'hosting', 'aiService'] as const) {
+  for (const key of ['email', 'storage', 'files', 'hosting', 'aiService', 'marketplace'] as const) {
     const value = options[key]?.trim();
     if (value) services[key] = value;
   }
