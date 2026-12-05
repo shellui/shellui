@@ -49,6 +49,8 @@ export type ShelluiFrameProps = Omit<IframeHTMLAttributes<HTMLIFrameElement>, 's
   hosting?: string | null;
   /** ai-service URL for the child. Same rule as `email`. */
   aiService?: string | null;
+  /** marketplace-service URL for the child (`settings.marketplace.apiUrl`). Same rule as `email`. */
+  marketplace?: string | null;
   /** The child app changed its URL. Mirror it in the host route here. */
   onNavigate?: (location: ShellUIUrlPayload) => void;
   /** Shown over the hidden frame until the child app finishes Shellui init. */
@@ -122,6 +124,7 @@ export function ShelluiFrame({
   files,
   hosting,
   aiService,
+  marketplace,
   onNavigate,
   fallback,
   renderError,
@@ -147,6 +150,7 @@ export function ShelluiFrame({
   const filesUrl = files ?? '';
   const hostingUrl = hosting ?? '';
   const aiServiceUrl = aiService ?? '';
+  const marketplaceUrl = marketplace ?? '';
 
   useEffect(() => {
     statusRef.current?.(status);
@@ -192,6 +196,7 @@ export function ShelluiFrame({
       ...(filesUrl ? { files: filesUrl } : {}),
       ...(hostingUrl ? { hosting: hostingUrl } : {}),
       ...(aiServiceUrl ? { aiService: aiServiceUrl } : {}),
+      ...(marketplaceUrl ? { marketplace: marketplaceUrl } : {}),
       onNavigate: (location) => {
         const href = hrefFromLocation(origin, location);
         childHrefRef.current = href;
@@ -236,6 +241,7 @@ export function ShelluiFrame({
     filesUrl,
     hostingUrl,
     aiServiceUrl,
+    marketplaceUrl,
     attempt,
     readyTimeoutMs,
   ]);

@@ -188,6 +188,7 @@ describe('child frame service URLs', () => {
             'https://storage.eu.example.com',
             'https://files.example.com',
             'https://ai.eu.example.com',
+            'https://api.market.example.com',
             'https://*.example.com',
             '*',
           ],
@@ -208,6 +209,7 @@ describe('child frame service URLs', () => {
       email: 'https://email.eu.example.com/',
       storage: 'https://storage.eu.example.com',
       aiService: 'https://ai.eu.example.com/',
+      marketplace: 'https://api.market.example.com/',
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -217,6 +219,7 @@ describe('child frame service URLs', () => {
       files: null,
       hosting: null,
       aiService: 'https://ai.eu.example.com',
+      marketplace: 'https://api.market.example.com',
     });
     expect(result.entry.rejectedServices).toEqual([]);
     const options = childFrameAuthPropagationOptions({
@@ -228,6 +231,7 @@ describe('child frame service URLs', () => {
     expect(options.storage).toEqual({ url: 'https://storage.eu.example.com' });
     expect(options.hosting).toBeNull();
     expect(options.aiService).toEqual({ url: 'https://ai.eu.example.com' });
+    expect(options.marketplaceApiUrl).toBe('https://api.market.example.com');
   });
 
   it('drops a service URL whose origin is not allowed', () => {
@@ -243,6 +247,7 @@ describe('child frame service URLs', () => {
       files: null,
       hosting: null,
       aiService: null,
+      marketplace: null,
     });
     expect(result.entry.rejectedServices).toEqual(['storage', 'hosting']);
   });
@@ -317,13 +322,20 @@ describe('child frame service URLs', () => {
       files: null,
       hosting: null,
       aiService: null,
+      marketplace: null,
     });
     const options = childFrameAuthPropagationOptions({
       identity: result.entry.identity,
       getAppSession: () => null,
       services: result.entry.services,
     });
-    expect(options).toMatchObject({ email: null, storage: null, hosting: null, aiService: null });
+    expect(options).toMatchObject({
+      email: null,
+      storage: null,
+      hosting: null,
+      aiService: null,
+      marketplaceApiUrl: null,
+    });
   });
 
   it('drops every service URL when serviceOrigins is not configured', () => {
