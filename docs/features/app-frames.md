@@ -20,13 +20,15 @@ import { ShelluiFrame } from '@shellui/sdk/react';
   email="https://email.eu.shellui.com"
   storage="https://storage.eu.shellui.com"
   hosting="https://hosting.eu.shellui.com"
+  aiService="https://ai.eu.shellui.com"
+  marketplace="https://api.marketplace.shellui.com"
   onNavigate={(location) => navigate(`/admin${location.fullPath}`)}
   fallback={<Spinner />}
   renderError={(retry) => <Button onClick={retry}>Retry</Button>}
 />;
 ```
 
-Without React, call `createAppFrame(iframe, { url, backend, email, storage, hosting, onNavigate, onReady })` from `@shellui/sdk` and `destroy()` the handle when the frame goes away.
+Without React, call `createAppFrame(iframe, { url, backend, email, storage, hosting, aiService, marketplace, onNavigate, onReady })` from `@shellui/sdk` and `destroy()` the handle when the frame goes away.
 
 - The frame stays hidden behind the `fallback` slot until the child app sends `SHELLUI_INITIALIZED`. If it does not arrive within 20 seconds, the `renderError` slot shows with a retry.
 - `email`, `storage`, `hosting`, `aiService` and `marketplace` are optional service URLs for the child. `marketplace` is the marketplace-service URL and reaches the child as `settings.marketplace.apiUrl`, with no `url`. The shell forwards each one only when its origin is in `childFrames.serviceOrigins`.
