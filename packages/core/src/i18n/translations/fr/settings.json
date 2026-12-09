@@ -892,7 +892,8 @@
         "ui": "Afficher des notifications, boîtes de dialogue, fenêtres modales et panneaux.",
         "navigate": "Ouvrir des pages dans cette application.",
         "storage": "Lire et enregistrer des fichiers dans le stockage que vous choisissez.",
-        "ai": "Envoyer des requêtes à l'IA de ce shell."
+        "ai": "Envoyer des requêtes à l'IA de ce shell.",
+        "app-token": "Obtenir un jeton signé avec votre nom, votre adresse e-mail, votre entreprise et vos groupes."
       }
     },
     "uninstallConfirm": {

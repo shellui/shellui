@@ -13,6 +13,7 @@ import { CookieConsentModal } from './features/cookieConsent/CookieConsentModal'
 import { AppBackendSessionHost } from './features/auth/appBackend/AppBackendSessionHost';
 import { AuthProvider } from './features/auth/AuthProvider';
 import { StorageBridge } from './features/storage/StorageBridge';
+import { AppTokenBridge } from './features/auth/appBackend/AppTokenBridge';
 import { ShellAiHost } from './features/ai/ShellAiHost';
 import { SonnerProvider } from './features/sonner/SonnerContext';
 import { ChromeActionsHost, ChromeActionsProvider } from './features/chromeActions';
@@ -145,6 +146,7 @@ const App = () => {
         <NavigationProvider>
           <AppBackendSessionHost />
           <StorageBridge />
+          <AppTokenBridge />
           <SettingsProvider>
             <McpPersonalStatusPrefetch />
             <ShellAiHost />

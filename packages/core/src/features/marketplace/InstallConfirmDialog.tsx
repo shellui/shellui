@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppCapability } from '@shellui/sdk';
 import {
@@ -19,6 +20,7 @@ const CAPABILITY_ORDER: AppCapability[] = [
   'navigate',
   'storage',
   'ai',
+  'app-token',
   'auth',
 ];
 
@@ -32,6 +34,8 @@ export function InstallConfirmDialog({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const appTokenTitleId = useId();
+  const sharesIdentity = summary?.capabilities.includes('app-token') ?? false;
   const capabilities = (summary?.capabilities ?? [])
     .slice()
     .sort((a, b) => CAPABILITY_ORDER.indexOf(a) - CAPABILITY_ORDER.indexOf(b))
@@ -60,6 +64,21 @@ export function InstallConfirmDialog({
             {summary?.deniedPrivileged ? ` ${t('marketplace.hostOnly')}` : ''}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {sharesIdentity ? (
+          <section
+            aria-labelledby={appTokenTitleId}
+            className="rounded-md border p-3 text-sm"
+            data-testid="install-app-token-disclosure"
+          >
+            <h3
+              id={appTokenTitleId}
+              className="font-medium"
+            >
+              {t('marketplace.appTokenTitle')}
+            </h3>
+            <p className="mt-1 text-muted-foreground">{t('marketplace.appTokenBody')}</p>
+          </section>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel
             type="button"

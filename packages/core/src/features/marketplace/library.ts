@@ -35,6 +35,7 @@ export function catalogInstallRequest(app: unknown): MarketplaceInstallRequest {
     url: nav.url ?? app.url,
     path: nav.path ?? app.path,
     icon: nav.icon ?? app.icon,
+    appId: app.appId,
     capabilities: app.capabilities,
   };
 }

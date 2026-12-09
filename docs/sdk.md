@@ -358,6 +358,8 @@ Namespaces: `'shellsdk'`, `'shellcore'`, plus names you pass to `getLogger`.
 
 **Storage:** `storage`, `selectFolders`, `selectFiles`, `selectStorage`.
 
+**Auth:** `getAccessToken` (a token for this app's own backend, see [App tokens](/features/authentication#app-tokens-for-your-apps-own-backend)).
+
 **Bus:** `addMessageListener`, `removeMessageListener`, `sendMessage`, `sendMessageToParent`, `propagateMessage`.
 
 **Frames:** `addIframe`, `removeIframe`, `getUuidByIframe`.

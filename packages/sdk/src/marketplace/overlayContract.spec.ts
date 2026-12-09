@@ -15,6 +15,7 @@ import {
   validateInstalledApp,
   validateNavigationOverlay,
 } from './overlayContract.js';
+import { APP_ID_MAX_LENGTH, APP_ID_PATTERN } from '../auth/appToken.js';
 
 const context = { now: '2026-01-01T00:00:00.000Z', shellOrigin: 'https://shell.example' };
 
@@ -163,6 +164,24 @@ describe('navigation overlay contract (shared with identity-service)', () => {
     expect(strict({ ...base, origin: 'https://other.example.com' }).ok).toBe(false);
     for (const path of ['../x', 'a/..', '/a//b', 'app/../admin']) {
       expect(strict({ ...base, path }).ok).toBe(false);
+    }
+  });
+
+  it('keeps a valid appId and the app-token capability, and refuses a bad appId', () => {
+    const base = example.installedApps[0];
+    expect(new RegExp(app.properties.appId.pattern).source).toBe(APP_ID_PATTERN.source);
+    expect(app.properties.appId.maxLength).toBe(APP_ID_MAX_LENGTH);
+    const good = validateInstalledApp(
+      { ...base, appId: 'acme/notes', capabilities: ['theme', 'locale', 'app-token'] },
+      context,
+      { strict: true },
+    );
+    expect(good.ok && good.app.appId).toBe('acme/notes');
+    expect(good.ok && good.app.capabilities).toContain('app-token');
+    const without = validateInstalledApp(base, context, { strict: true });
+    expect(without.ok && 'appId' in without.app).toBe(false);
+    for (const appId of ['Notes', 'a/b/c', '', 'a'.repeat(81), 7]) {
+      expect(validateInstalledApp({ ...base, appId }, context).ok).toBe(false);
     }
   });
 

@@ -8,6 +8,8 @@ export interface MarketplaceAppInfo {
   url: string;
   path: string;
   icon?: string;
+  /** Catalog slug. The audience of this app's tokens is `app:<appId>`. */
+  appId?: string;
   thirdParty: boolean;
   capabilities: AppCapability[];
   installedAt: string;
@@ -28,6 +30,8 @@ export interface MarketplaceInstallRequest {
   url: string;
   path?: string;
   icon?: string;
+  /** Catalog slug, used for the app's token audience (`app:<appId>`). */
+  appId?: string;
   thirdParty?: boolean;
   capabilities?: string[];
   childFrames?: unknown;

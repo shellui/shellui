@@ -46,4 +46,27 @@ describe('company capability decisions', () => {
     );
     expect(readCompanyCapabilityDecisions('["u1",1]').crm).toBeUndefined();
   });
+
+  it('asks again when the company app now asks for an extra the member was never offered', () => {
+    localStorage.clear();
+    const stored = {
+      status: 'granted' as const,
+      origin: 'https://crm.example',
+      capabilities: ['ui', 'navigate'],
+    };
+    const withToken = {
+      ...app('https://crm.example'),
+      capabilities: ['theme', 'locale', 'ui', 'navigate', 'app-token'],
+    } as InstalledAppRecord;
+    expect(companyAppNeedsConfirm(withToken, stored)).toBe(true);
+    expect(applyCompanyCapabilityDecision(withToken, stored).capabilities).not.toContain(
+      'app-token',
+    );
+    expect(
+      companyAppNeedsConfirm(withToken, {
+        ...stored,
+        capabilities: ['ui', 'navigate', 'app-token'],
+      }),
+    ).toBe(false);
+  });
 });

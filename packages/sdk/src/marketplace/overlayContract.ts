@@ -12,6 +12,7 @@ import {
   GRANTABLE_EXTRA_CAPABILITIES,
   type AppCapability,
 } from './capabilities.js';
+import { isValidAppId } from '../auth/appToken.js';
 
 export const NAVIGATION_OVERLAY_VERSION = 1 as const;
 
@@ -71,6 +72,8 @@ export interface InstalledAppRecordShape {
   url: string;
   path: string;
   icon?: string;
+  /** Catalog slug. The app's tokens carry `aud: app:<appId>`. */
+  appId?: string;
   thirdParty: true;
   capabilities: AppCapability[];
   installedAt: string;
@@ -149,6 +152,7 @@ const APP_KEYS = new Set([
   'url',
   'path',
   'icon',
+  'appId',
   'thirdParty',
   'capabilities',
   'installedAt',
@@ -384,6 +388,10 @@ export function validateInstalledApp(
     if (typeof iconTarget === 'string') return { ok: false, error: 'invalid_request' };
     icon = iconTarget.url;
   }
+  if (value.appId !== undefined && !isValidAppId(value.appId)) {
+    return { ok: false, error: 'invalid_request' };
+  }
+  const appId = value.appId as string | undefined;
   const installedAt = timestamp(value.installedAt, context.now);
   const updatedAt = timestamp(value.updatedAt, context.now);
   if (!installedAt || !updatedAt) return { ok: false, error: 'invalid_request' };
@@ -397,6 +405,7 @@ export function validateInstalledApp(
       url: target.url,
       path,
       ...(icon ? { icon } : {}),
+      ...(appId ? { appId } : {}),
       thirdParty: true,
       capabilities: APP_CAPABILITIES.filter((capability) => capabilities.has(capability)),
       installedAt,

@@ -720,7 +720,9 @@ export type ShellUIMessageType =
   | 'SHELLUI_ACTION'
   | 'SHELLUI_AI_REQUEST'
   | 'SHELLUI_AI_RESPONSE'
-  | 'SHELLUI_AI_STREAM';
+  | 'SHELLUI_AI_STREAM'
+  | 'SHELLUI_APP_TOKEN_REQUEST'
+  | 'SHELLUI_APP_TOKEN';
 
 export interface ShellUIMessage {
   type: ShellUIMessageType | string;
