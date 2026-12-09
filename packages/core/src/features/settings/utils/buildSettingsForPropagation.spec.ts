@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Settings } from '@shellui/sdk';
+import type { AppCapability, Settings } from '@shellui/sdk';
 import type { AuthSession } from '../../auth/types';
 import {
   childFrameAuthPropagationOptions,
@@ -922,7 +922,7 @@ describe('session marker for frames that get no token', () => {
       { label: 'Wiki', path: 'wiki', url: 'https://wiki.example/' },
     ],
   } as unknown as ShellUIConfig;
-  const record = (id: string, capabilities: string[], appId?: string) => ({
+  const record = (id: string, capabilities: AppCapability[], appId?: string) => ({
     id,
     name: id,
     origin: `https://${id}.example`,
