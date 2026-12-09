@@ -1,27 +1,17 @@
-import { APP_AUDIENCE_PREFIX, isValidAppId, type AppTokenErrorCode } from '@shellui/sdk';
+import { APP_AUDIENCE_PREFIX, type AppTokenErrorCode } from '@shellui/sdk';
 import type { ShellUIConfig } from '../../config/types';
-import {
-  getInstalledAppRecords,
-  frameMatchesInstalledApp,
-} from '../../marketplace/installedAppRegistry';
 import { resolveRegisteredFrameSrc, type FrameRegistryLike } from '../../security/trustedFrames';
 import { decodeJwtPayload } from '../utils/decodeJwtPayload';
 import { ensureAppBackendSession } from './appBackendSessions';
-import {
-  appUrlSpecificity,
-  normalizeBackendUrl,
-  resolveFrameAppBackend,
-  resolveFrameNavigationItem,
-  type FrameAppBackend,
-} from './identity';
+import { normalizeBackendUrl } from './identity';
 
 /** A cached app token is minted again this many seconds before it expires. */
 export const APP_TOKEN_REUSE_MARGIN_SECONDS = 60;
 const MINT_TIMEOUT_MS = 10_000;
 
-export type AppTokenTarget =
-  { ok: true; appId: string; backend: FrameAppBackend } | { ok: false; error: AppTokenErrorCode };
+import { resolveAppTokenGrant, type AppTokenTarget } from './appTokenGrant';
 
+export type { AppTokenTarget };
 const refuse = (error: AppTokenErrorCode): AppTokenTarget => ({ ok: false, error });
 
 /**
@@ -52,22 +42,7 @@ export function resolveAppTokenTarget(input: {
   }
   if (origin === 'null' || input.eventOrigin !== origin) return refuse('not_allowed');
 
-  const onOrigin = getInstalledAppRecords().filter(
-    (app) => app.thirdParty && app.origin === origin,
-  );
-  if (onOrigin.length > 0) {
-    const record = onOrigin
-      .filter((app) => frameMatchesInstalledApp(frameSrc, app.url))
-      .sort((a, b) => appUrlSpecificity(b.url) - appUrlSpecificity(a.url))[0];
-    if (!record || !record.capabilities.includes('app-token')) return refuse('not_allowed');
-    if (!record.appId || !isValidAppId(record.appId)) return refuse('no_app_id');
-    if (onOrigin.some((app) => app.appId !== record.appId)) return refuse('not_allowed');
-    return { ok: true, appId: record.appId, backend: { kind: 'shell' } };
-  }
-
-  const item = resolveFrameNavigationItem(frameSrc, input.config);
-  if (!item?.appId || !isValidAppId(item.appId)) return refuse('no_app_id');
-  return { ok: true, appId: item.appId, backend: resolveFrameAppBackend(frameSrc, input.config) };
+  return resolveAppTokenGrant(frameSrc, origin, input.config);
 }
 
 type MintedToken = { token: string; expiresAt: number; audience: string };

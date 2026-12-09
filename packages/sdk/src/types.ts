@@ -411,9 +411,11 @@ export interface Settings {
    */
   accessToken?: string | null;
   /**
-   * Opaque marker of the sign-in session and company behind this frame's app token. It changes on
-   * a new sign-in or a company switch, and stays the same when the session token is refreshed.
-   * Sent to every top-level frame, including those that get no `accessToken`.
+   * Random marker for the sign-in session and company behind this frame's app token. It is made
+   * fresh on a new sign-in, a sign-out or a company switch, and stays the same when the session
+   * token is refreshed. It is sent only to a frame that holds the `app-token` grant (an installed
+   * app with the capability, or a config item with an `appId`), including one that gets no
+   * `accessToken`. It differs per frame origin and means nothing outside the shell.
    */
   sessionMarker?: string | null;
   /**

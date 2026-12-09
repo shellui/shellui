@@ -343,11 +343,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // When the shell rotates the JWT, `authUser` often does not change, so the user-sync effect
   // above skips — still push `SHELLUI_SETTINGS` so trusted iframes get the new `accessToken`.
   // The follow-up turn covers an app that subscribes after the first post.
+  // Sign-out pushes once too, so a frame without a token drops its app token at once. Frames
+  // that get no token learn it from the missing `sessionMarker`.
   const accessTokenForChildren = session?.accessToken ?? null;
+  const hadSessionToken = useRef(false);
   useEffect(() => {
-    if (typeof window === 'undefined' || window.parent !== window || !accessTokenForChildren) {
-      return;
+    if (typeof window === 'undefined' || window.parent !== window) return;
+    if (!accessTokenForChildren) {
+      if (!hadSessionToken.current) return;
+      hadSessionToken.current = false;
+      return handoffSettingsToIframes();
     }
+    hadSessionToken.current = true;
     return handoffSettingsToIframes();
   }, [accessTokenForChildren, handoffSettingsToIframes]);
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '@shellui/sdk';
 import type { AuthSession } from '../../auth/types';
 import {
@@ -7,6 +7,7 @@ import {
 } from '../../auth/appBackend/frameAuth';
 import type { ShellUIConfig } from '../../config/types';
 import { replaceInstalledAppRecords } from '../../marketplace/installedAppRegistry';
+import { resetSessionMarkers } from '../../auth/utils/sessionMarker';
 import { buildSettingsForPropagation } from './buildSettingsForPropagation';
 
 const baseSettings: Settings = {
@@ -918,33 +919,37 @@ describe('session marker for frames that get no token', () => {
   const config = {
     navigation: [
       { label: 'Kanban', path: 'kanban', url: 'https://kanban.example/', appId: 'kanban' },
+      { label: 'Wiki', path: 'wiki', url: 'https://wiki.example/' },
     ],
   } as unknown as ShellUIConfig;
+  const record = (id: string, capabilities: string[], appId?: string) => ({
+    id,
+    name: id,
+    origin: `https://${id}.example`,
+    url: `https://${id}.example/`,
+    path: id,
+    thirdParty: true as const,
+    capabilities,
+    ...(appId ? { appId } : {}),
+    installedAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
 
-  const settingsFor = (frameSrc: string, shellToken: string, installed = true) => {
-    replaceInstalledAppRecords(
-      installed
-        ? [
-            {
-              id: 'notes',
-              name: 'Notes',
-              origin: 'https://notes.example',
-              url: 'https://notes.example/',
-              path: 'notes',
-              thirdParty: true,
-              capabilities: ['theme', 'app-token'],
-              appId: 'notes',
-              installedAt: '2026-01-01T00:00:00.000Z',
-              updatedAt: '2026-01-01T00:00:00.000Z',
-            },
-          ]
-        : [],
-    );
+  beforeEach(() => {
+    resetSessionMarkers();
+    replaceInstalledAppRecords([
+      record('notes', ['theme', 'app-token'], 'notes'),
+      record('chat', ['theme', 'app-token'], 'chat'),
+      record('plain', ['theme']),
+    ]);
     vi.stubGlobal('window', {
       location: { origin: 'https://shell.example' },
       matchMedia: () => ({ matches: false }),
     });
-    return buildSettingsForPropagation(
+  });
+
+  const settingsFor = (frameSrc: string, shellToken: string | null) =>
+    buildSettingsForPropagation(
       baseSettings,
       config,
       'en',
@@ -956,35 +961,47 @@ describe('session marker for frames that get no token', () => {
         shellOrigin: 'https://shell.example',
       }),
     );
-  };
+  const markerFor = (frameSrc: string, token: string | null) =>
+    settingsFor(frameSrc, token).sessionMarker;
 
-  it('tells a third-party frame when the session or company changes, without the token', () => {
+  it('gives a third-party frame with the grant a random marker, and no token or user', () => {
     const first = settingsFor('https://notes.example/', jwt({}));
     expect(first.accessToken).toBeNull();
     expect(first.user).toBeNull();
-    expect(first.sessionMarker).toBeTruthy();
-    expect(settingsFor('https://notes.example/', jwt({ iat: 9 })).sessionMarker).toBe(
-      first.sessionMarker,
-    );
-    expect(settingsFor('https://notes.example/', jwt({ company_id: 2 })).sessionMarker).not.toBe(
-      first.sessionMarker,
-    );
-    expect(settingsFor('https://notes.example/', jwt({ sid: 'next' })).sessionMarker).not.toBe(
-      first.sessionMarker,
-    );
+    expect(first.sessionMarker).toMatch(/^[0-9a-f]{32}$/);
     expect(JSON.stringify(first)).not.toContain('sid-secret');
   });
 
-  it('does the same for a config frame that is not sent the token', () => {
-    const first = settingsFor('https://kanban.example/', jwt({}), false);
-    expect(first.accessToken).toBeNull();
-    expect(first.sessionMarker).toBeTruthy();
-    expect(
-      settingsFor('https://kanban.example/', jwt({ company_id: 2 }), false).sessionMarker,
-    ).not.toBe(first.sessionMarker);
+  it('keeps the marker on a refresh and changes it with the person, company or session', () => {
+    const first = markerFor('https://notes.example/', jwt({}));
+    expect(markerFor('https://notes.example/', jwt({ iat: 9 }))).toBe(first);
+    const changed = [{ company_id: 2 }, { sid: 'next' }, { sub: '8' }].map((change) =>
+      markerFor('https://notes.example/', jwt(change)),
+    );
+    expect(new Set([first, ...changed]).size).toBe(4);
   });
 
-  it('sends no marker when nobody is signed in', () => {
-    expect(settingsFor('https://notes.example/', 'opaque').sessionMarker).toBeUndefined();
+  it('gives each origin its own marker', () => {
+    const token = jwt({});
+    expect(markerFor('https://notes.example/', token)).not.toBe(
+      markerFor('https://chat.example/', token),
+    );
+  });
+
+  it('sends none to an installed app without the grant, or to a config frame without an app id', () => {
+    expect(markerFor('https://plain.example/', jwt({}))).toBeUndefined();
+    expect(markerFor('https://wiki.example/', jwt({}))).toBeUndefined();
+  });
+
+  it('gives a config frame with an app id a marker too', () => {
+    const first = markerFor('https://kanban.example/', jwt({}));
+    expect(first).toBeTruthy();
+    expect(markerFor('https://kanban.example/', jwt({ company_id: 2 }))).not.toBe(first);
+  });
+
+  it('sends none after sign-out, and a new sign-in gets a new marker', () => {
+    const first = markerFor('https://notes.example/', jwt({}));
+    expect(markerFor('https://notes.example/', null)).toBeUndefined();
+    expect(markerFor('https://notes.example/', jwt({}))).not.toBe(first);
   });
 });

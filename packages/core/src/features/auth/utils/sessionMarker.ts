@@ -1,30 +1,46 @@
 import { decodeJwtPayload } from './decodeJwtPayload';
 
-/** cyrb53: a fast, non-cryptographic 53-bit hash. Enough to tell two sessions apart. */
-function hash53(text: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ code, 2654435761);
-    h2 = Math.imul(h2 ^ code, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+type Entry = { session: string; marker: string };
+
+// In memory only, never persisted. One entry per frame origin.
+const markers = new Map<string, Entry>();
+
+function randomMarker(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
- * An opaque marker for the person, company and session behind a session token. It changes on
- * sign-in, sign-out and a company switch, and stays the same when the token is refreshed.
- * Frames that never receive the token key their app token cache on it. It is a hash, so the
- * session id itself is not sent to the frame. `null` when there is no readable session.
+ * A random marker for the person, company and session behind a session token, per frame
+ * origin. A frame that never receives the token keys its app token cache on it. The value is
+ * made fresh when the person, company or session changes (sign-in, sign-out, company switch)
+ * and stays the same on a token refresh. It is not derived from the token, so it says nothing
+ * about the session, and an origin cannot compare its marker with another origin's.
+ * `null` when there is no readable session, which also forgets the origin's marker.
  */
-export function sessionMarker(token: string | null | undefined): string | null {
+export function sessionMarker(
+  token: string | null | undefined,
+  frameOrigin: string,
+): string | null {
   const claims = token ? decodeJwtPayload(token) : null;
-  if (!claims) return null;
-  const key = [claims.sub ?? claims.user_id, claims.company_id, claims.sid]
-    .map((value) => `${value ?? ''}`)
-    .join('|');
-  return key === '||' ? null : hash53(key);
+  const session = claims
+    ? [claims.sub ?? claims.user_id, claims.company_id, claims.sid]
+        .map((v) => `${v ?? ''}`)
+        .join('|')
+    : '';
+  if (!session || session === '||') {
+    markers.delete(frameOrigin);
+    return null;
+  }
+  const known = markers.get(frameOrigin);
+  if (known?.session === session) return known.marker;
+  const entry = { session, marker: randomMarker() };
+  markers.set(frameOrigin, entry);
+  return entry.marker;
+}
+
+/** Forget every marker. For tests. */
+export function resetSessionMarkers(): void {
+  markers.clear();
 }
