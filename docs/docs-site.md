@@ -72,13 +72,13 @@ Search is [Pagefind](https://pagefind.app). It runs in the browser from static f
 1. `pnpm docs:build` runs `docusaurus build`, then `pagefind`, which reads the built HTML in `tools/docusaurus/build`.
 2. The settings are in `tools/docusaurus/pagefind.yml`. Pagefind indexes the `<article>` of each page, so the navbar, sidebars, and footer stay out. Breadcrumbs, the mobile table of contents, the page footer, and heading anchors are excluded.
 3. Pagefind writes the index and its interface to `build/pagefind/`. It is part of the published artifact, and the browser fetches only the index chunks that match a query.
-4. `tools/docusaurus/src/theme/SearchBar/` renders the button. The first hover, focus, click, or shortcut loads the Pagefind interface. Nothing from Pagefind loads before that.
+4. The navbar item `{type: 'search', position: 'right'}` in `docusaurus.config.js` places the button. `src/theme/NavbarItem/SearchNavbarItem.js` renders the swizzled `tools/docusaurus/src/theme/SearchBar/` on desktop and on mobile. The first hover, focus, click, or shortcut loads the Pagefind interface. Nothing from Pagefind loads before that.
 
 Every docs instance is indexed because Pagefind reads the HTML, not the Docusaurus plugins. A service added to `tools/docusaurus/services.js` is searchable after the next build, with no search settings to change.
 
 ### What to expect
 
-- **Built site only.** `pnpm docs:start` has no index, and the search button says so. Run `pnpm docs:build`, then `pnpm docs:serve`.
+- **Built site only.** `pnpm docs:start` has no index. The button then shows "Search is unavailable right now", plus the build commands in a development build. Run `pnpm docs:build`, then `pnpm docs:serve`.
 - **Whole words and word starts.** `device` finds `device login`. A typo such as `supabse` finds nothing, because Pagefind does not correct spelling.
 - **Same origin files.** Search loads `/pagefind/` scripts, a worker, and a WebAssembly file from the docs origin. A Content Security Policy for the docs site must allow `worker-src 'self'` and `'wasm-unsafe-eval'` in `script-src`. GitHub Pages sends no CSP today.
 - **Exclude content.** Add a selector to `exclude_selectors` in `pagefind.yml`.

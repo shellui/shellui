@@ -265,6 +265,13 @@ html[data-theme='dark'] .navbar__brand {
     width: 1.5rem;
     height: 1.5rem;
   }
+
+  /* The sidebar toggle is pinned to the right edge. Keep the right group, which
+     holds the search button on mobile, clear of it. Toggle width 2.25rem plus a
+     0.5rem gap. */
+  .navbar__items--right {
+    margin-right: 2.75rem;
+  }
 }
 
 html[data-theme='dark'] .navbar__title {
