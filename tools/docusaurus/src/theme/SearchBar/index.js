@@ -9,7 +9,7 @@ import styles from './styles.module.css';
  * `pagefind --site build` runs after `docusaurus build` and writes the index and
  * the Component UI to `build/pagefind/`. Nothing is loaded until the reader
  * hovers, focuses, or clicks the button, or presses Ctrl+K or Cmd+K.
- * `docusaurus start` has no index, so the button explains that.
+ * `docusaurus start` has no index. The button then shows a visible note.
  */
 
 let uiLoading;
@@ -28,12 +28,24 @@ function loadUi(bundleUrl) {
       script.onload = () => resolve(customElements.whenDefined('pagefind-modal'));
       script.onerror = () => reject(new Error('Pagefind bundle not found'));
       document.head.appendChild(script);
-    }).catch((error) => {
-      uiLoading = undefined;
-      throw error;
     });
   }
   return uiLoading;
+}
+
+const UNAVAILABLE = 'Search needs a built site: run pnpm docs:build, then pnpm docs:serve';
+
+/** True when the event target edits text, where Ctrl+K kills the line on macOS. */
+function isEditing(target) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  );
+}
+
+function isApplePlatform() {
+  const platform = navigator.userAgentData?.platform ?? navigator.userAgent;
+  return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
 function SearchIcon() {
@@ -58,27 +70,37 @@ export default function SearchBar() {
   const [unavailable, setUnavailable] = useState(false);
   const [isMac, setIsMac] = useState(false);
 
-  const open = useCallback(() => {
+  const toggle = useCallback(() => {
     loadUi(bundleUrl)
-      .then(() => modalRef.current?.open())
+      .then(() => {
+        const modal = modalRef.current;
+        if (!modal) return;
+        if (modal.isOpen) modal.close();
+        else modal.open();
+      })
       .catch(() => setUnavailable(true));
   }, [bundleUrl]);
 
   const preload = useCallback(() => {
-    loadUi(bundleUrl).catch(() => setUnavailable(true));
+    loadUi(bundleUrl).catch(() => {});
   }, [bundleUrl]);
 
   useEffect(() => {
-    setIsMac(/Mac|iPhone|iPad/.test(navigator.platform));
+    setIsMac(isApplePlatform());
     const onKeyDown = (event) => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        open();
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'k') {
+        return;
       }
+      // Close from inside the modal, but leave the shortcut to text fields elsewhere.
+      if (!modalRef.current?.isOpen && isEditing(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      toggle();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [toggle]);
 
   // The Component UI styles dark mode only through data-pf-theme="dark" on an ancestor.
   return (
@@ -87,19 +109,21 @@ export default function SearchBar() {
         <button
           type="button"
           className={styles.trigger}
-          onClick={open}
+          onClick={toggle}
           onPointerEnter={preload}
           onFocus={preload}
-          aria-label="Search the docs"
-          title={
-            unavailable
-              ? 'Search needs a built site: run pnpm docs:build, then pnpm docs:serve'
-              : undefined
-          }>
+          aria-label={unavailable ? 'Search unavailable' : 'Search the docs'}
+          aria-describedby={unavailable ? 'search-unavailable' : undefined}
+          title={unavailable ? UNAVAILABLE : undefined}>
           <SearchIcon />
-          <span className={styles.label}>Search</span>
+          <span className={styles.label}>{unavailable ? 'Search unavailable' : 'Search'}</span>
           <kbd className={styles.hint}>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
+        {unavailable && (
+          <p id="search-unavailable" className={styles.unavailable} role="status">
+            {UNAVAILABLE}
+          </p>
+        )}
         <pagefind-modal ref={modalRef}></pagefind-modal>
       </div>
     </div>
