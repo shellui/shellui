@@ -54,7 +54,7 @@ function record(extra: Partial<InstalledAppRecord> = {}): InstalledAppRecord {
 }
 
 function okFetch(token = 'app-jwt', expiresIn = 300) {
-  return vi.fn(async (_url: string, init?: RequestInit) => {
+  return vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
     const { app_id: appId } = JSON.parse(String(init?.body)) as { app_id: string };
     return new Response(
       JSON.stringify({
