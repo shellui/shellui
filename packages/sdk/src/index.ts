@@ -63,6 +63,7 @@ import {
   bindVisibleResume,
   createSessionRequestGate,
   reconcileEmbeddedAccessToken,
+  sessionIdentity,
   SESSION_HANDOFF_RETRY_MS,
 } from './utils/embeddedSession.js';
 
@@ -522,8 +523,8 @@ export class ShellUISDK {
       if (reconciled.settings.accessToken !== settings.accessToken) {
         settings.accessToken = reconciled.settings.accessToken;
       }
-      // A different person, or nobody, must never get the previous app token.
-      if ((this.initialSettings?.user?.id ?? null) !== (reconciled.settings.user?.id ?? null)) {
+      // Another person, company or session, or nobody, must never get the previous app token.
+      if (sessionIdentity(this.initialSettings) !== sessionIdentity(reconciled.settings)) {
         this._appTokens.clear();
       }
       this.initialSettings = reconciled.settings;

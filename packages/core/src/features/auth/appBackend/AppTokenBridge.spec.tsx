@@ -88,6 +88,23 @@ describe('AppTokenBridge', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  it('clears the cache on a new session or company, and keeps it on a token refresh', () => {
+    const token = (claims: Record<string, unknown>) =>
+      `${btoa('{}')}.${btoa(JSON.stringify({ sub: '7', company_id: 1, sid: 'a', ...claims }))}.sig`;
+    const show = (claims: Record<string, unknown>) => {
+      session.current = { accessToken: token(claims) };
+      act(() => root.render(<AppTokenBridge />));
+    };
+    show({});
+    clear.mockClear();
+    show({ exp: 2 });
+    expect(clear).not.toHaveBeenCalled();
+    show({ sid: 'b' });
+    expect(clear).toHaveBeenCalledTimes(1);
+    show({ sid: 'b', company_id: 2 });
+    expect(clear).toHaveBeenCalledTimes(2);
+  });
+
   it('clears the app token cache on sign-out', () => {
     clear.mockClear();
     session.current = null;

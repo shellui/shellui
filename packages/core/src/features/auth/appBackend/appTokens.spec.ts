@@ -192,6 +192,17 @@ describe('answerAppTokenRequest', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(4);
   });
 
+  it('never reuses a token across sessions, even for the same person and company', async () => {
+    const fetchImpl = okFetch();
+    const session = (sid: string) =>
+      jwt({ sub: '42', user_id: '42', company_id: 1, sid, exp: NOW + 900 });
+    await ask({ fetchImpl, shellToken: session('a') });
+    await ask({ fetchImpl, shellToken: session('a') });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await ask({ fetchImpl, shellToken: session('b') });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('does not cache a mint that was in flight when the cache was cleared', async () => {
     let release: (value: Response) => void = () => undefined;
     const slow = vi.fn(() => new Promise<Response>((resolve) => (release = resolve)));

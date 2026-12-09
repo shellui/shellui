@@ -287,7 +287,7 @@ const supabase = createClient(supabase_url, supabase_publishable_key, {
 });
 ```
 
-The shell decides which app a frame is from its own records, never from the message. The token has `aud` set to `app:` followed by the app id (`app:acme/kanban`) and `token_type` `app_access`, so no Shellui service accepts it. The shell mints it with `POST {identity}/api/v1/app-token` and replies to the asking frame only. It keeps tokens in memory, reuses one until 60 seconds before it expires, and drops them all on sign-out or when the person changes.
+The shell decides which app a frame is from its own records, never from the message. The token has `aud` set to `app:` followed by the app id (`app:acme/kanban`) and `token_type` `app_access`, so no Shellui service accepts it. The shell mints it with `POST {identity}/api/v1/app-token` and replies to the asking frame only. It keeps tokens in memory, reuses one until 60 seconds before it expires, and ties each one to the person, company and session, and drops them all on sign-out, a company switch or a new session.
 
 Which frames get a token:
 

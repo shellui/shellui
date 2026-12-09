@@ -89,7 +89,10 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 function cacheKey(serverUrl: string, appId: string, sessionToken: string): string {
   const claims = decodeJwtPayload(sessionToken) ?? {};
   const user = claims.sub ?? claims.user_id ?? '';
-  return [serverUrl, appId, `${user}`, `${claims.company_id ?? ''}`].join('\n');
+  // The session id is part of the key: a new sign-in never reuses an earlier session's token.
+  return [serverUrl, appId, `${user}`, `${claims.company_id ?? ''}`, `${claims.sid ?? ''}`].join(
+    '\n',
+  );
 }
 
 async function mint(

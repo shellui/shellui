@@ -8,7 +8,7 @@ import { answerAppTokenRequest, clearAppTokenCache } from './appTokens';
 function subjectOf(token: string | null): string {
   if (!token) return '';
   const claims = decodeJwtPayload(token) ?? {};
-  return `${claims.sub ?? claims.user_id ?? ''}\n${claims.company_id ?? ''}`;
+  return `${claims.sub ?? claims.user_id ?? ''}\n${claims.company_id ?? ''}\n${claims.sid ?? ''}`;
 }
 
 /**
@@ -22,7 +22,7 @@ export const AppTokenBridge = () => {
   const subject = subjectOf(shellToken);
   const lastSubject = useRef(subject);
 
-  // Sign-out, another person or another company: no earlier app token is reused.
+  // Sign-out, another person, company or session: no earlier app token is reused.
   useEffect(() => {
     if (lastSubject.current !== subject || !subject) clearAppTokenCache();
     lastSubject.current = subject;
