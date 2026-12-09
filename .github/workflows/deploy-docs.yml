@@ -28,6 +28,11 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/deploy-docs.yml'
+  # Daily rebuild. Service docs are fetched at build time, so this publishes their
+  # changes, and refreshes the search index, without a token in each service repo.
+  # Scheduled runs use the default branch (main), so they deploy.
+  schedule:
+    - cron: '17 5 * * *'
   # Older service repos send this event when their docs change on main.
   # Example: gh api repos/shellui/shellui/dispatches -f event_type=service-docs-updated
   repository_dispatch:

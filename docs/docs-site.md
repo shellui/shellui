@@ -31,7 +31,7 @@ pnpm docs:build   # production build in tools/docusaurus/build
 pnpm docs:serve   # serve that build
 ```
 
-`docs:start` and `docs:build` run `pnpm docs:fetch` first. Run it on its own to refresh the service docs without building:
+`docs:start` and `docs:build` run `pnpm docs:fetch` first. Search only works on a built site, so use `pnpm docs:build` then `pnpm docs:serve` to try it ([Search](#search)). Run the fetch on its own to refresh the service docs without building:
 
 ```bash
 pnpm docs:fetch
@@ -60,6 +60,28 @@ To build exactly what CI builds, ignoring sibling checkouts:
 ```bash
 DOCS_SOURCE=remote pnpm docs:build
 ```
+
+## Search
+
+The search button in the navbar, or **Ctrl+K** (**Cmd+K** on a Mac), opens a search over every page of the main docs and of each service. Results link to the page and to the matching section.
+
+Search is [Pagefind](https://pagefind.app). It runs in the browser from static files, with no search server and no third party service.
+
+### How indexing works
+
+1. `pnpm docs:build` runs `docusaurus build`, then `pagefind`, which reads the built HTML in `tools/docusaurus/build`.
+2. The settings are in `tools/docusaurus/pagefind.yml`. Pagefind indexes the `<article>` of each page, so the navbar, sidebars, and footer stay out. Breadcrumbs, the mobile table of contents, the page footer, and heading anchors are excluded.
+3. Pagefind writes the index and its interface to `build/pagefind/`. It is part of the published artifact, and the browser fetches only the index chunks that match a query.
+4. `tools/docusaurus/src/theme/SearchBar/` renders the button. The first hover, focus, click, or shortcut loads the Pagefind interface. Nothing from Pagefind loads before that.
+
+Every docs instance is indexed because Pagefind reads the HTML, not the Docusaurus plugins. A service added to `tools/docusaurus/services.js` is searchable after the next build, with no search settings to change.
+
+### What to expect
+
+- **Built site only.** `pnpm docs:start` has no index, and the search button says so. Run `pnpm docs:build`, then `pnpm docs:serve`.
+- **Whole words and word starts.** `device` finds `device login`. A typo such as `supabse` finds nothing, because Pagefind does not correct spelling.
+- **Same origin files.** Search loads `/pagefind/` scripts, a worker, and a WebAssembly file from the docs origin. A Content Security Policy for the docs site must allow `worker-src 'self'` and `'wasm-unsafe-eval'` in `script-src`. GitHub Pages sends no CSP today.
+- **Exclude content.** Add a selector to `exclude_selectors` in `pagefind.yml`.
 
 ## Configuration
 
@@ -129,6 +151,7 @@ The build job checks out this repository with `persist-credentials: false` and `
 - pull requests that touch the docs (build only)
 - `workflow_dispatch`, from the Actions tab or from a service repository
 - `repository_dispatch` with the type `service-docs-updated` (older service repositories)
+- a daily schedule at 05:17 UTC, so service docs changes are published, and indexed for search, within a day without a token in each service repository
 
 The deploy job runs for `main` and `master`, and not for a pull request. It publishes the built site with GitHub Pages permissions (`pages: write` and `id-token: write`). It does not check out the repository and it does not run Node.
 
@@ -141,6 +164,8 @@ Set the repository variables `IDENTITY_DOCS_REF`, `STORAGE_DOCS_REF`, `HOSTING_D
 Each service repository needs two changes, made in that repository.
 
 ### 1. Ask for a rebuild when docs change
+
+This step is optional. Without it, the daily schedule publishes the change within a day. With it, the site rebuilds right after the push.
 
 Create a fine-grained token with **Actions: Read and write** on `shellui/shellui`. That token does not need Contents write. Save it as the secret `DOCS_DISPATCH_TOKEN` in the service repository. Then add `.github/workflows/docs-dispatch.yml`:
 

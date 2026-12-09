@@ -13,6 +13,8 @@ Full guide: [docs/docs-site.md](../../docs/docs-site.md).
 - `services.js` - List of services, their URLs, and the environment variables the fetch reads
 - `scripts/fetch-service-docs.js` - Collects service docs, reads sidebars as data, and writes `.services/manifest.json`
 - `scripts/parse-sidebar.js` - Parser for service sidebar files. Remote sidebar code is not executed
+- `pagefind.yml` - Settings for the Pagefind search index that runs after the build
+- `src/theme/SearchBar/` - Navbar search button that loads Pagefind on first use
 - `plugins/remark-service-links.js` - Fixes service doc links that only worked on the old per-service sites
 - `sidebars.service-default.js` - Shape of the generated sidebar when a service file is missing or is not data
 - `.services/` - Fetched service docs (gitignored)
@@ -28,7 +30,7 @@ pnpm install
 pnpm docs:fetch   # fetch service docs only
 pnpm docs:start   # fetch, then dev server on http://localhost:3000
 pnpm docs:build   # fetch, then production build in tools/docusaurus/build
-pnpm docs:serve   # serve the build
+pnpm docs:serve   # serve the build (search only works on a build)
 ```
 
 `DOCS_SOURCE=auto` (default) uses sibling checkouts such as `../identity-service/docs`
@@ -41,4 +43,6 @@ from GitHub (shallow, sparse, docs only). Use `DOCS_SOURCE=remote` to match CI, 
 `.github/workflows/deploy-docs.yml` builds with read-only contents access, then a
 separate job publishes GitHub Pages from `main`. Service repositories should request a
 rebuild with `workflow_dispatch` on `deploy-docs.yml` (Actions: Read and write).
-`repository_dispatch` of type `service-docs-updated` still starts a build.
+`repository_dispatch` of type `service-docs-updated` still starts a build. A daily
+scheduled run also rebuilds, so service docs and the search index are published within
+a day without a dispatch.
