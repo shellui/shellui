@@ -1,7 +1,9 @@
 /* Pagefind reads only --pf-* variables. Point them at the Infima tokens so light
    and dark mode follow the Shellui theme. Set on an inner element so they win over
    the data-pf-theme="dark" defaults on the parent. */
+/* Positioning context for the note shown when the index is missing. */
 .theme {
+  position: relative;
   --pf-font: var(--ifm-font-family-base);
   --pf-outline-focus: var(--ifm-color-primary);
   --pf-border-focus: var(--ifm-color-primary);
@@ -40,7 +42,32 @@
   font-size: 0.75rem;
 }
 
+.unavailable {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.5rem);
+  transform: translateY(-50%);
+  z-index: 1;
+  width: max-content;
+  max-width: 16rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  box-shadow: var(--ifm-global-shadow-md);
+  font-size: 0.8125rem;
+}
+
 @media (max-width: 996px) {
+  /* The navbar is full, so drop the note under the button. */
+  .unavailable {
+    top: calc(100% + 0.5rem);
+    right: 0;
+    transform: none;
+  }
+
   .label,
   .hint {
     display: none;
