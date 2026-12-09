@@ -1,0 +1,9 @@
+# Indexes the built site after `docusaurus build`. See docs/docs-site.md.
+site: build
+# Index the page content only, not the navbar, sidebar, or footer.
+root_selector: article
+exclude_selectors:
+  - .theme-doc-breadcrumbs
+  - .theme-doc-toc-mobile
+  - .theme-doc-footer
+  - .hash-link

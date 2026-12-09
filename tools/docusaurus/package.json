@@ -7,7 +7,7 @@
     "fetch:services": "node scripts/fetch-service-docs.js",
     "test": "node --test scripts/parse-sidebar.test.js scripts/og-images.test.js",
     "start": "docusaurus start",
-    "build": "docusaurus build && node scripts/check-og-images.js",
+    "build": "docusaurus build && pagefind && node scripts/check-og-images.js",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",
@@ -31,7 +31,8 @@
   },
   "devDependencies": {
     "@docusaurus/module-type-aliases": "^3.10.2",
-    "@docusaurus/types": "^3.10.2"
+    "@docusaurus/types": "^3.10.2",
+    "pagefind": "^1.6.0"
   },
   "browserslist": {
     "production": [
