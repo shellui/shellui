@@ -1,7 +1,11 @@
-/* Pagefind reads only --pf-* variables. Point them at the Infima tokens so light
-   and dark mode follow the Shellui theme. Set on an inner element so they win over
-   the data-pf-theme="dark" defaults on the parent. */
-.theme {
+/* Search button styled like the Docusaurus search input: a soft filled field
+   with the magnifier, a "Search" placeholder, and the shortcut hint.
+   Pagefind reads only --pf-* variables. Point them at the Infima tokens so the
+   modal follows the Shellui theme in light and dark mode. */
+.searchBar {
+  position: relative;
+  display: flex;
+  align-items: center;
   --pf-font: var(--ifm-font-family-base);
   --pf-outline-focus: var(--ifm-color-primary);
   --pf-border-focus: var(--ifm-color-primary);
@@ -13,30 +17,77 @@
   align-items: center;
   gap: 0.5rem;
   height: 2.25rem;
-  padding: 0 0.625rem;
-  color: var(--ifm-color-content-secondary);
-  background: var(--ifm-background-color);
+  min-width: 12rem;
+  padding: 0 0.375rem 0 0.75rem;
+  color: var(--ifm-color-emphasis-600);
+  background: var(--ifm-color-emphasis-100);
   border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: var(--ifm-global-radius);
+  border-radius: 0.5rem;
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
 }
 
-.trigger:hover,
+.trigger:hover {
+  border-color: var(--ifm-color-emphasis-400);
+}
+
 .trigger:focus-visible {
-  color: var(--ifm-font-color-base);
-  border-color: var(--ifm-color-primary);
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 1px;
+}
+
+.label {
+  flex: 1;
+  text-align: left;
 }
 
 .hint {
-  padding: 0 0.375rem;
-  color: var(--ifm-color-content-secondary);
-  background: var(--ifm-color-emphasis-200);
+  padding: 0.0625rem 0.375rem;
+  color: var(--ifm-color-emphasis-600);
+  background: var(--ifm-background-color);
   border: 1px solid var(--ifm-color-emphasis-300);
   border-radius: 0.25rem;
   box-shadow: none;
   font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+html[data-theme='dark'] .trigger {
+  color: var(--ifm-color-emphasis-700);
+  background: var(--ifm-color-emphasis-200);
+  border-color: var(--ifm-color-emphasis-300);
+}
+
+/* Always in the DOM, so text set later is announced. Placed under the navbar. */
+.status {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  right: 0;
+  z-index: 1;
+}
+
+.note {
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  box-shadow: var(--ifm-global-shadow-md);
+  font-size: 0.875rem;
+}
+
+.note p {
+  margin: 0;
+}
+
+.devHint {
+  margin-top: 0.25rem !important;
+  color: var(--ifm-color-emphasis-700);
+  font-family: var(--ifm-font-family-monospace);
   font-size: 0.75rem;
 }
 
@@ -48,7 +99,10 @@
 
   .trigger {
     width: 2.25rem;
+    min-width: 0;
     justify-content: center;
     padding: 0;
+    background: transparent;
+    border-color: transparent;
   }
 }
