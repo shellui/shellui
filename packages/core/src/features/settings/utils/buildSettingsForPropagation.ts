@@ -125,11 +125,7 @@ const buildThirdPartySettings = (
   };
 };
 
-/**
- * Build settings for propagation to iframes: inject navigation, full theme object,
- * and list of available themes so apps can render theme pickers.
- */
-export const buildSettingsForPropagation = (
+const buildForFrame = (
   settings: Settings,
   config: ShellUIConfig | undefined,
   lang: string,
@@ -167,6 +163,8 @@ export const buildSettingsForPropagation = (
     includeMarketplace?: boolean;
     /** A child frame gets only the API URL, and only when its host passed one that is allowed. */
     marketplaceApiUrl?: string | null;
+    /** Opaque session marker for this frame. Lets the SDK drop an app token of an old session. */
+    sessionMarker?: string | null;
   },
 ): Settings => {
   if (options?.thirdParty) {
@@ -281,4 +279,16 @@ export const buildSettingsForPropagation = (
   }
 
   return result;
+};
+
+/**
+ * Build settings for propagation to iframes: inject navigation, full theme object,
+ * and list of available themes so apps can render theme pickers.
+ */
+export const buildSettingsForPropagation = (
+  ...args: Parameters<typeof buildForFrame>
+): Settings => {
+  const built = buildForFrame(...args);
+  const marker = args[3]?.sessionMarker;
+  return marker ? { ...built, sessionMarker: marker } : built;
 };

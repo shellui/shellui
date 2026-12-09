@@ -411,6 +411,12 @@ export interface Settings {
    */
   accessToken?: string | null;
   /**
+   * Opaque marker of the sign-in session and company behind this frame's app token. It changes on
+   * a new sign-in or a company switch, and stays the same when the session token is refreshed.
+   * Sent to every top-level frame, including those that get no `accessToken`.
+   */
+  sessionMarker?: string | null;
+  /**
    * Identity API base URL (no trailing slash) for this app.
    * The shell `backend.url` when `backend.type` is `shellui`, or the app's own
    * `backend.url` when that navigation item names a different identity server.

@@ -911,3 +911,80 @@ describe('buildSettingsForPropagation marketplace', () => {
     expect(settings.marketplace).toBeNull();
   });
 });
+
+describe('session marker for frames that get no token', () => {
+  const jwt = (claims: Record<string, unknown>) =>
+    `${btoa('{}')}.${btoa(JSON.stringify({ sub: '7', company_id: 1, sid: 'sid-secret', ...claims }))}.sig`;
+  const config = {
+    navigation: [
+      { label: 'Kanban', path: 'kanban', url: 'https://kanban.example/', appId: 'kanban' },
+    ],
+  } as unknown as ShellUIConfig;
+
+  const settingsFor = (frameSrc: string, shellToken: string, installed = true) => {
+    replaceInstalledAppRecords(
+      installed
+        ? [
+            {
+              id: 'notes',
+              name: 'Notes',
+              origin: 'https://notes.example',
+              url: 'https://notes.example/',
+              path: 'notes',
+              thirdParty: true,
+              capabilities: ['theme', 'app-token'],
+              appId: 'notes',
+              installedAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]
+        : [],
+    );
+    vi.stubGlobal('window', {
+      location: { origin: 'https://shell.example' },
+      matchMedia: () => ({ matches: false }),
+    });
+    return buildSettingsForPropagation(
+      baseSettings,
+      config,
+      'en',
+      frameAuthPropagationOptions({
+        frameSrc,
+        config,
+        shellAccessToken: shellToken,
+        getAppSession: () => null,
+        shellOrigin: 'https://shell.example',
+      }),
+    );
+  };
+
+  it('tells a third-party frame when the session or company changes, without the token', () => {
+    const first = settingsFor('https://notes.example/', jwt({}));
+    expect(first.accessToken).toBeNull();
+    expect(first.user).toBeNull();
+    expect(first.sessionMarker).toBeTruthy();
+    expect(settingsFor('https://notes.example/', jwt({ iat: 9 })).sessionMarker).toBe(
+      first.sessionMarker,
+    );
+    expect(settingsFor('https://notes.example/', jwt({ company_id: 2 })).sessionMarker).not.toBe(
+      first.sessionMarker,
+    );
+    expect(settingsFor('https://notes.example/', jwt({ sid: 'next' })).sessionMarker).not.toBe(
+      first.sessionMarker,
+    );
+    expect(JSON.stringify(first)).not.toContain('sid-secret');
+  });
+
+  it('does the same for a config frame that is not sent the token', () => {
+    const first = settingsFor('https://kanban.example/', jwt({}), false);
+    expect(first.accessToken).toBeNull();
+    expect(first.sessionMarker).toBeTruthy();
+    expect(
+      settingsFor('https://kanban.example/', jwt({ company_id: 2 }), false).sessionMarker,
+    ).not.toBe(first.sessionMarker);
+  });
+
+  it('sends no marker when nobody is signed in', () => {
+    expect(settingsFor('https://notes.example/', 'opaque').sessionMarker).toBeUndefined();
+  });
+});

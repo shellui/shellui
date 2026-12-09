@@ -52,12 +52,25 @@ export function readJwtSessionKey(token: string | null | undefined): string {
     .join('|');
 }
 
-/** The person, company and session that settings describe, as one comparable string. */
+/**
+ * The person, company and session that settings describe, as one comparable string. A frame
+ * without the session token compares the shell's opaque `sessionMarker` instead.
+ */
 export function sessionIdentity(
   settings:
-    { user?: { id?: string | null } | null; accessToken?: string | null } | null | undefined,
+    | {
+        user?: { id?: string | null } | null;
+        accessToken?: string | null;
+        sessionMarker?: string | null;
+      }
+    | null
+    | undefined,
 ): string {
-  return `${settings?.user?.id ?? ''}|${readJwtSessionKey(settings?.accessToken)}`;
+  return [
+    settings?.user?.id ?? '',
+    settings?.sessionMarker ?? '',
+    readJwtSessionKey(settings?.accessToken),
+  ].join('|');
 }
 
 export function isAccessTokenExpired(

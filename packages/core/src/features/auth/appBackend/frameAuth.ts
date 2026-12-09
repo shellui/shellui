@@ -20,6 +20,7 @@ import {
 } from '../../security/trustedFrames';
 import urls from '../../../constants/urls';
 import type { AuthSession } from '../types';
+import { sessionMarker } from '../utils/sessionMarker';
 import {
   resolveFrameAppBackend,
   resolveFrameNavigationItem,
@@ -169,6 +170,8 @@ export type FrameAuthPropagationOptions = {
   includeMarketplace?: boolean;
   /** marketplace-service URL the host passed and `serviceOrigins` allowed, for a child frame. */
   marketplaceApiUrl?: string | null;
+  /** Opaque marker of the session this frame's app token comes from. Never the token. */
+  sessionMarker?: string | null;
 };
 
 function toPropagationOptions(delivery: FrameAuthDelivery): FrameAuthPropagationOptions {
@@ -227,11 +230,22 @@ export function frameAuthPropagationOptions(input: {
       accessToken: null,
       thirdParty: { ai: Boolean(installed?.capabilities.includes('ai')) },
       includeMarketplace: false,
+      sessionMarker: sessionMarker(input.shellAccessToken),
     };
   }
+  // The app token comes from the shell session, or from the app's own backend session. A frame
+  // that is not sent the token still needs the marker to drop an app token of an old session.
+  const backend = resolveFrameAppBackend(input.frameSrc, input.config);
+  const appToken =
+    backend.kind === 'shell'
+      ? input.shellAccessToken
+      : backend.kind === 'foreign'
+        ? (input.getAppSession(backend.identity.key)?.accessToken ?? null)
+        : null;
   return {
     ...toPropagationOptions(resolveFrameAuthDelivery(input)),
     includeMarketplace: includeMarketplaceForFrame(input.frameSrc, input.config, input.shellOrigin),
+    sessionMarker: sessionMarker(appToken),
   };
 }
 

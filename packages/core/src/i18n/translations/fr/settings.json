@@ -893,7 +893,7 @@
         "navigate": "Ouvrir des pages dans cette application.",
         "storage": "Lire et enregistrer des fichiers dans le stockage que vous choisissez.",
         "ai": "Envoyer des requêtes à l'IA de ce shell.",
-        "app-token": "Obtenir un jeton signé avec votre nom, votre adresse e-mail, votre entreprise et vos groupes."
+        "app-token": "Obtenir un jeton signé avec votre identifiant de compte, votre nom, votre adresse e-mail, votre entreprise, vos groupes et l'indication que vous êtes propriétaire de l'entreprise ou non."
       }
     },
     "uninstallConfirm": {
