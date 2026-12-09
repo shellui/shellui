@@ -1,5 +1,6 @@
 import { test, describe, beforeEach, afterEach, expect } from 'vitest';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -24,6 +25,7 @@ import {
   syncShellCapabilities,
   syncDesktopSignIn,
   removeLegacyDesktopMacos,
+  resolveTauriCli,
   SHELL_WINDOW_PERMISSIONS,
   DESKTOP_SIGN_IN_PERMISSIONS,
 } from '../tauri.js';
@@ -412,5 +414,21 @@ describe('tauri utilities', () => {
     expect(fs.readFileSync(path.join(srcTauri, 'Cargo.lock'), 'utf-8')).toContain(
       'name = "shellui"',
     );
+  });
+});
+
+describe('resolveTauriCli', () => {
+  test('uses the tauri.cmd shim on Windows and the shell script elsewhere', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shellui-tauri-cli-'));
+    try {
+      const bin = path.join(root, 'node_modules/.bin');
+      fs.mkdirSync(bin, { recursive: true });
+      for (const name of ['tauri', 'tauri.cmd']) fs.writeFileSync(path.join(bin, name), '');
+      expect(resolveTauriCli(root, 'win32')).toBe(path.join(bin, 'tauri.cmd'));
+      expect(resolveTauriCli(root, 'linux')).toBe(path.join(bin, 'tauri'));
+      expect(resolveTauriCli(path.join(root, 'missing'), 'win32')).toBe('tauri');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

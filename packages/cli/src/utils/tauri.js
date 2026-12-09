@@ -668,8 +668,10 @@ function toPosixPath(value) {
  * @param {string} projectRoot
  * @returns {string}
  */
-export function resolveTauriCli(projectRoot) {
-  const localBin = path.join(projectRoot, 'node_modules/.bin/tauri');
+export function resolveTauriCli(projectRoot, platform = process.platform) {
+  // On Windows npm writes a `tauri.cmd` shim next to the extensionless shell script.
+  const name = platform === 'win32' ? 'tauri.cmd' : 'tauri';
+  const localBin = path.join(projectRoot, 'node_modules/.bin', name);
   if (fs.existsSync(localBin)) return localBin;
   return 'tauri';
 }
@@ -762,7 +764,8 @@ export function generateTauriIcons(projectRoot, appDir, sourceIconPath) {
   const iconResult = spawnSync(tauriCli, ['icon', destPath, '-o', iconsDir], {
     cwd: appDir,
     encoding: 'utf8',
-    shell: false,
+    // A .cmd shim only runs through a shell on Windows.
+    shell: process.platform === 'win32',
   });
 
   if (iconResult.status !== 0) {
@@ -919,7 +922,8 @@ export function runTauriCommand(projectRoot, appDir, args) {
     const proc = spawn(tauriCli, args, {
       cwd: appDir,
       stdio: 'inherit',
-      shell: false,
+      // A .cmd shim only runs through a shell on Windows.
+      shell: process.platform === 'win32',
       env: process.env,
     });
 
