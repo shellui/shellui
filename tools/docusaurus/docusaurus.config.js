@@ -243,6 +243,11 @@ const config = {
               ]
             : []),
           {
+            // Rendered by the swizzled src/theme/SearchBar, on desktop and mobile.
+            type: 'search',
+            position: 'right',
+          },
+          {
             href: 'https://shellui.com',
             label: 'Shellui.com',
             position: 'left',
