@@ -52,7 +52,7 @@ URL changes are shared with the shell automatically. Auth, storage, toasts, dial
 ## Install and init
 
 ```bash
-npm install @shellui/sdk@0.10.1
+npm install @shellui/sdk@0.10.2
 ```
 
 ```typescript
@@ -357,6 +357,8 @@ Namespaces: `'shellsdk'`, `'shellcore'`, plus names you pass to `getLogger`.
 **Chrome:** `init`, `actions.set` / `actions.clear`, `toast`, `dialog`, `openModal` / `closeModal`, `openDrawer` / `closeDrawer`, `overlay.reportSize` / `overlay.autoSize`, `navigate`, `login`, `getLayoutChrome`, `applyLayoutChrome`, `reportContentScroll`.
 
 **Storage:** `storage`, `selectFolders`, `selectFiles`, `selectStorage`.
+
+**Auth:** `getAccessToken` (a token for this app's own backend, see [App tokens](/features/authentication#app-tokens-for-your-apps-own-backend)).
 
 **Bus:** `addMessageListener`, `removeMessageListener`, `sendMessage`, `sendMessageToParent`, `propagateMessage`.
 

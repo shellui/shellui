@@ -1,5 +1,6 @@
 import {
   hasPathTraversal,
+  isValidAppId,
   installedAppPath,
   normalizeInstalledAppPath,
   sanitizeCapabilityList,
@@ -18,6 +19,8 @@ export interface MarketplaceInstallRequest {
   url?: unknown;
   path?: unknown;
   icon?: unknown;
+  /** Catalog slug. Kept only when it has the app id format. */
+  appId?: unknown;
   /** Ignored. Every runtime install is third-party, whatever the catalog says. */
   thirdParty?: unknown;
   capabilities?: unknown;
@@ -126,6 +129,7 @@ export function prepareInstall(
 
   const now = options.validation.now;
   const icon = safeRemoteIconUrl(request.icon);
+  const appId = isValidAppId(request.appId) ? request.appId : undefined;
   const checked = validateInstalledApp(
     {
       id,
@@ -140,6 +144,7 @@ export function prepareInstall(
       url,
       path,
       ...(icon ? { icon } : {}),
+      ...(appId ? { appId } : {}),
       thirdParty: true,
       capabilities,
       installedAt: existing?.installedAt ?? now,

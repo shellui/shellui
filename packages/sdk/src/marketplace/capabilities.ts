@@ -11,6 +11,7 @@ export const APP_CAPABILITIES = [
   'navigate',
   'storage',
   'ai',
+  'app-token',
   'auth',
 ] as const;
 
@@ -23,6 +24,7 @@ export const GRANTABLE_EXTRA_CAPABILITIES: readonly AppCapability[] = [
   'navigate',
   'storage',
   'ai',
+  'app-token',
 ];
 
 /** Inbound messages the host accepts only from `marketplace.url`. */
@@ -56,6 +58,7 @@ const MESSAGE_CAPABILITY: Record<string, AppCapability | 'childFrames'> = {
   SHELLUI_STORAGE_REQUEST: 'storage',
   SHELLUI_SELECT_STORAGE: 'storage',
   SHELLUI_AI_REQUEST: 'ai',
+  SHELLUI_APP_TOKEN_REQUEST: 'app-token',
 };
 
 export function isAppCapability(value: unknown): value is AppCapability {

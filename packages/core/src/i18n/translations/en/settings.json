@@ -892,7 +892,8 @@
         "ui": "Show toasts, dialogs, modals and drawers.",
         "navigate": "Open pages inside this app.",
         "storage": "Read and save files in the storage you pick.",
-        "ai": "Send requests to the AI of this shell."
+        "ai": "Send requests to the AI of this shell.",
+        "app-token": "Get a signed token with your account ID, name, email address, company, groups and whether you own the company."
       }
     },
     "uninstallConfirm": {

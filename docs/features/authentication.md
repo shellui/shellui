@@ -274,6 +274,31 @@ The shell access token goes only to that regional server, never to the app. The 
 
 A same-origin settings frame always keeps the shell session and the shell services. An item `backend` whose URL and type match the shell, and whose `companyId` is omitted or equal, is not a separate server.
 
+## App tokens for your app's own backend
+
+An embedded app can get a short-lived token made for that app alone, for example to sign in to its own Supabase project. Call `shellui.getAccessToken()` from the app:
+
+```typescript
+import { createClient } from '@supabase/supabase-js';
+import { shellui } from '@shellui/sdk';
+
+const supabase = createClient(supabase_url, supabase_publishable_key, {
+  accessToken: async () => shellui.getAccessToken(),
+});
+```
+
+The shell decides which app a frame is from its own records, never from the message. The token has `aud` set to `app:` followed by the app id (`app:acme/kanban`) and `token_type` `app_access`, so no Shellui service accepts it. The shell mints it with `POST {identity}/api/v1/app-token` and replies to the asking frame only. It keeps tokens in memory, reuses one until 60 seconds before it expires, ties each one to the person, company and session, and drops them all on sign-out, a company switch or a new session. The token includes your account ID, name, email address, company, groups and whether you own the company. A frame that holds the grant but never receives the session token gets a random `settings.sessionMarker`, one per origin and session source, kept in memory only. It changes on a new sign-in, a sign-out or a company switch and stays the same when the token is refreshed, so the SDK drops an old app token at once. Frames without the grant get no marker.
+
+Which frames get a token:
+
+- **Config items**: set `appId` on the navigation item (lowercase, like a catalog slug: `kanban`, `acme/kanban`). An item with its own `backend` gets a token from that server, including a regional server reached by token exchange
+- **Installed apps**: the app must hold the `app-token` capability and the install must carry the catalog slug as its app id. See [Marketplace capabilities](/features/marketplace#capabilities)
+- **Nested frames** and frames from an origin other than the one the shell loaded never get a token
+
+`getAccessToken()` resolves to `null` outside a shell, when the frame has no app id or no grant, when nobody is signed in, or when minting fails. It never falls back to the shell token. The SDK caches the token until 30 seconds before it expires. An older shell does not answer, so the call gives up after 3s and resolves to `null`. `shellui.getAccessToken({ audience: 'shell' })` returns the shell session token from settings, and only for frames that already receive it (`safeForAuthToken`).
+
+Set up the Supabase side with [Use Shellui tokens with Supabase](https://docs.shellui.com/identity/supabase). Its restrictive policy, which checks the issuer and the audience on every table, is mandatory.
+
 ## Account management
 
 With the identity-service backend (`backend.type: "shellui"`), **Settings → user account** lets users manage their own account:

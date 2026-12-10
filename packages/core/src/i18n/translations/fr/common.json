@@ -188,6 +188,7 @@
       "navigate": "Pages dans cette application",
       "storage": "Stockage",
       "ai": "IA",
+      "app-token": "Jeton pour le backend de cette application",
       "auth": "Connexion"
     },
     "installed": "{{name}} installé. Épinglé à votre barre latérale.",
@@ -197,7 +198,9 @@
     "unpinned": "{{name}} désépinglé.",
     "undo": "Annuler",
     "installWhere": "Elle apparaît dans votre barre latérale et dans Mes applications.",
-    "notShellui": "Cette application n'est pas publiée par Shellui."
+    "notShellui": "Cette application n'est pas publiée par Shellui.",
+    "appTokenTitle": "Ce que cette application reçoit",
+    "appTokenBody": "Cette application peut demander à Shellui un jeton signé qui prouve votre identité. Ce jeton contient votre identifiant de compte, votre nom, votre adresse e-mail, votre entreprise, vos groupes et indique si vous êtes propriétaire de l'entreprise. Shellui crée un jeton distinct pour chaque application."
   },
   "windows": {
     "applications": "Applications",

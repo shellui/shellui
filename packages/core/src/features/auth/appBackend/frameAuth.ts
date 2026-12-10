@@ -20,9 +20,12 @@ import {
 } from '../../security/trustedFrames';
 import urls from '../../../constants/urls';
 import type { AuthSession } from '../types';
+import { sessionMarker } from '../utils/sessionMarker';
+import { resolveAppTokenGrant } from './appTokenGrant';
 import {
   resolveFrameAppBackend,
   resolveFrameNavigationItem,
+  type FrameAppBackend,
   type ResolvedAppBackend,
 } from './identity';
 
@@ -169,6 +172,8 @@ export type FrameAuthPropagationOptions = {
   includeMarketplace?: boolean;
   /** marketplace-service URL the host passed and `serviceOrigins` allowed, for a child frame. */
   marketplaceApiUrl?: string | null;
+  /** Random marker for this frame's origin and session, only for a frame with the app token grant. */
+  sessionMarker?: string | null;
 };
 
 function toPropagationOptions(delivery: FrameAuthDelivery): FrameAuthPropagationOptions {
@@ -179,6 +184,15 @@ function toPropagationOptions(delivery: FrameAuthDelivery): FrameAuthPropagation
     ...(delivery.overrideUser ? { settingsUser: delivery.settingsUser } : {}),
     ...delivery.services,
   };
+}
+
+function frameOrigin(frameSrc: string, shellOrigin?: string | null): string | null {
+  try {
+    const origin = new URL(frameSrc, shellOrigin ?? undefined).origin;
+    return origin === 'null' ? null : origin;
+  } catch {
+    return null;
+  }
 }
 
 function frameOriginHasThirdPartyInstall(frameSrc: string, shellOrigin?: string | null): boolean {
@@ -221,17 +235,33 @@ export function frameAuthPropagationOptions(input: {
   // Chosen by origin, like the capability grants, so a frame on an installed origin but outside
   // the app's path still gets the third-party projection. AI needs the path-matched app.
   const installed = findThirdPartyAppForFrameSrc(input.frameSrc);
+  // The marker goes only to a frame that holds the app token grant. Everything else gets none.
+  const origin = frameOrigin(input.frameSrc, currentShellOrigin(input.shellOrigin));
+  const grantedOrigin =
+    origin && resolveAppTokenGrant(input.frameSrc, origin, input.config).ok ? origin : null;
+  const markerFor = (backend: FrameAppBackend): string | null => {
+    if (!grantedOrigin || backend.kind === 'withhold') return null;
+    const token =
+      backend.kind === 'shell'
+        ? input.shellAccessToken
+        : (input.getAppSession(backend.identity.key)?.accessToken ?? null);
+    // Two frames on one origin with different identity backends keep separate markers.
+    const source = backend.kind === 'foreign' ? backend.identity.key : 'shell';
+    return sessionMarker(token, grantedOrigin, source);
+  };
   if (installed || frameOriginHasThirdPartyInstall(input.frameSrc, input.shellOrigin)) {
     return {
       includeAuthAccessToken: false,
       accessToken: null,
       thirdParty: { ai: Boolean(installed?.capabilities.includes('ai')) },
       includeMarketplace: false,
+      sessionMarker: markerFor({ kind: 'shell' }),
     };
   }
   return {
     ...toPropagationOptions(resolveFrameAuthDelivery(input)),
     includeMarketplace: includeMarketplaceForFrame(input.frameSrc, input.config, input.shellOrigin),
+    sessionMarker: markerFor(resolveFrameAppBackend(input.frameSrc, input.config)),
   };
 }
 

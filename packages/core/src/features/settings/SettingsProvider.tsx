@@ -71,8 +71,10 @@ const AUTH_SESSION_STORAGE_KEY = 'shellui.auth.session';
 const AUTH_LAST_USED_LOGIN_STORAGE_KEY = 'shellui.auth.last_used_login';
 
 const stripSensitiveUserFields = (settings: Settings): Settings => {
+  // A frame's session marker is made per frame when settings are pushed, never stored.
+  const { sessionMarker: _marker, ...rest } = settings;
   return {
-    ...settings,
+    ...rest,
     accessToken: null,
   };
 };
@@ -222,6 +224,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             user: parsed.user ?? null,
             accessToken: null,
           };
+          // A session marker is made per frame when settings are pushed, never read from storage.
+          const { sessionMarker: _stored, ...withoutMarker } = initialSettings;
+          initialSettings = withoutMarker;
           settingsRef.current = initialSettings;
           return initialSettings;
         }
@@ -343,11 +348,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // When the shell rotates the JWT, `authUser` often does not change, so the user-sync effect
   // above skips — still push `SHELLUI_SETTINGS` so trusted iframes get the new `accessToken`.
   // The follow-up turn covers an app that subscribes after the first post.
+  // Sign-out pushes once too, so a frame without a token drops its app token at once. Frames
+  // that get no token learn it from the missing `sessionMarker`.
   const accessTokenForChildren = session?.accessToken ?? null;
+  const hadSessionToken = useRef(false);
   useEffect(() => {
-    if (typeof window === 'undefined' || window.parent !== window || !accessTokenForChildren) {
-      return;
+    if (typeof window === 'undefined' || window.parent !== window) return;
+    if (!accessTokenForChildren) {
+      if (!hadSessionToken.current) return;
+      hadSessionToken.current = false;
+      return handoffSettingsToIframes();
     }
+    hadSessionToken.current = true;
     return handoffSettingsToIframes();
   }, [accessTokenForChildren, handoffSettingsToIframes]);
 

@@ -70,3 +70,15 @@ describe('third-party inbound allowlist', () => {
     expect(isThirdPartyMessageAllowed('SHELLUI_SETTINGS_UPDATED', new Set(['ui']))).not.toBeNull();
   });
 });
+
+describe('app-token capability', () => {
+  it('is grantable to third-party apps and gates the app token request', () => {
+    expect(sanitizeCapabilityList(['app-token'], true)).toEqual(['theme', 'locale', 'app-token']);
+    const without = { thirdParty: true, capabilities: new Set(['theme', 'locale']) };
+    expect(explainCapabilityDenial('SHELLUI_APP_TOKEN_REQUEST', without)).toMatch(/app-token/);
+    const granted = { thirdParty: true, capabilities: new Set(['theme', 'locale', 'app-token']) };
+    expect(explainCapabilityDenial('SHELLUI_APP_TOKEN_REQUEST', granted)).toBeNull();
+    // A config frame has no grant. The shell decides by its appId.
+    expect(explainCapabilityDenial('SHELLUI_APP_TOKEN_REQUEST', null)).toBeNull();
+  });
+});

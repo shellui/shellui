@@ -411,6 +411,14 @@ export interface Settings {
    */
   accessToken?: string | null;
   /**
+   * Random marker for the sign-in session and company behind this frame's app token. It is made
+   * fresh on a new sign-in, a sign-out or a company switch, and stays the same when the session
+   * token is refreshed. It is sent only to a frame that holds the `app-token` grant (an installed
+   * app with the capability, or a config item with an `appId`), including one that gets no
+   * `accessToken`. It differs per origin and session source and means nothing outside the shell.
+   */
+  sessionMarker?: string | null;
+  /**
    * Identity API base URL (no trailing slash) for this app.
    * The shell `backend.url` when `backend.type` is `shellui`, or the app's own
    * `backend.url` when that navigation item names a different identity server.
@@ -720,7 +728,9 @@ export type ShellUIMessageType =
   | 'SHELLUI_ACTION'
   | 'SHELLUI_AI_REQUEST'
   | 'SHELLUI_AI_RESPONSE'
-  | 'SHELLUI_AI_STREAM';
+  | 'SHELLUI_AI_STREAM'
+  | 'SHELLUI_APP_TOKEN_REQUEST'
+  | 'SHELLUI_APP_TOKEN';
 
 export interface ShellUIMessage {
   type: ShellUIMessageType | string;

@@ -97,13 +97,18 @@ export function applyCompanyCapabilityDecision(
   };
 }
 
-/** True when the catalog asks for more than theme and language, and this member has not answered. */
+/**
+ * True when the catalog asks for more than theme and language, and this member has not
+ * answered, or now asks for an extra (such as `app-token`) the member was never offered.
+ */
 export function companyAppNeedsConfirm(
   app: InstalledAppRecord,
   decision: CompanyCapabilityDecision | undefined,
 ): boolean {
-  if (decisionForOrigin(app, decision)) return false;
-  return extrasOf(app.capabilities).length > 0;
+  const extras = extrasOf(app.capabilities);
+  const matched = decisionForOrigin(app, decision);
+  if (matched) return extras.some((capability) => !matched.capabilities.includes(capability));
+  return extras.length > 0;
 }
 
 function companyConfirmCapabilities(app: InstalledAppRecord): AppCapability[] {

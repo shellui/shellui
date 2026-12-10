@@ -21,20 +21,56 @@ export type VisibleResumeScope = {
   window: ResumeTarget;
 };
 
-/** Seconds-since-epoch `exp` from a JWT, or null when the token is missing or opaque. */
-export function readJwtExp(token: string | null | undefined): number | null {
+function readJwtPayload(token: string | null | undefined): Record<string, unknown> | null {
   if (!token) return null;
   const segment = token.split('.')[1];
   if (!segment) return null;
   try {
     const padded = segment.replace(/-/g, '+').replace(/_/g, '/');
     const pad = padded.length % 4 === 0 ? '' : '='.repeat(4 - (padded.length % 4));
-    const json = atob(padded + pad);
-    const payload = JSON.parse(json) as { exp?: unknown };
-    return typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp : null;
+    return JSON.parse(atob(padded + pad)) as Record<string, unknown>;
   } catch {
     return null;
   }
+}
+
+/** Seconds-since-epoch `exp` from a JWT, or null when the token is missing or opaque. */
+export function readJwtExp(token: string | null | undefined): number | null {
+  const exp = readJwtPayload(token)?.exp;
+  return typeof exp === 'number' && Number.isFinite(exp) ? exp : null;
+}
+
+/**
+ * Who and which session a token is for: user, company and session id. A refresh keeps all three,
+ * so the value changes on sign-in, sign-out and a company switch only. Empty for an opaque token.
+ */
+export function readJwtSessionKey(token: string | null | undefined): string {
+  const claims = readJwtPayload(token);
+  if (!claims) return '';
+  return [claims.sub ?? claims.user_id, claims.company_id, claims.sid]
+    .map((v) => `${v ?? ''}`)
+    .join('|');
+}
+
+/**
+ * The person, company and session that settings describe, as one comparable string. A frame
+ * without the session token compares the shell's opaque `sessionMarker` instead.
+ */
+export function sessionIdentity(
+  settings:
+    | {
+        user?: { id?: string | null } | null;
+        accessToken?: string | null;
+        sessionMarker?: string | null;
+      }
+    | null
+    | undefined,
+): string {
+  return [
+    settings?.user?.id ?? '',
+    settings?.sessionMarker ?? '',
+    readJwtSessionKey(settings?.accessToken),
+  ].join('|');
 }
 
 export function isAccessTokenExpired(
