@@ -25,6 +25,7 @@ import { resolveAppTokenGrant } from './appTokenGrant';
 import {
   resolveFrameAppBackend,
   resolveFrameNavigationItem,
+  type FrameAppBackend,
   type ResolvedAppBackend,
 } from './identity';
 
@@ -238,27 +239,29 @@ export function frameAuthPropagationOptions(input: {
   const origin = frameOrigin(input.frameSrc, currentShellOrigin(input.shellOrigin));
   const grantedOrigin =
     origin && resolveAppTokenGrant(input.frameSrc, origin, input.config).ok ? origin : null;
+  const markerFor = (backend: FrameAppBackend): string | null => {
+    if (!grantedOrigin || backend.kind === 'withhold') return null;
+    const token =
+      backend.kind === 'shell'
+        ? input.shellAccessToken
+        : (input.getAppSession(backend.identity.key)?.accessToken ?? null);
+    // Two frames on one origin with different identity backends keep separate markers.
+    const source = backend.kind === 'foreign' ? backend.identity.key : 'shell';
+    return sessionMarker(token, grantedOrigin, source);
+  };
   if (installed || frameOriginHasThirdPartyInstall(input.frameSrc, input.shellOrigin)) {
     return {
       includeAuthAccessToken: false,
       accessToken: null,
       thirdParty: { ai: Boolean(installed?.capabilities.includes('ai')) },
       includeMarketplace: false,
-      sessionMarker: grantedOrigin ? sessionMarker(input.shellAccessToken, grantedOrigin) : null,
+      sessionMarker: markerFor({ kind: 'shell' }),
     };
   }
-  // The app token comes from the shell session, or from the app's own backend session.
-  const backend = resolveFrameAppBackend(input.frameSrc, input.config);
-  const appToken =
-    backend.kind === 'shell'
-      ? input.shellAccessToken
-      : backend.kind === 'foreign'
-        ? (input.getAppSession(backend.identity.key)?.accessToken ?? null)
-        : null;
   return {
     ...toPropagationOptions(resolveFrameAuthDelivery(input)),
     includeMarketplace: includeMarketplaceForFrame(input.frameSrc, input.config, input.shellOrigin),
-    sessionMarker: grantedOrigin ? sessionMarker(appToken, grantedOrigin) : null,
+    sessionMarker: markerFor(resolveFrameAppBackend(input.frameSrc, input.config)),
   };
 }
 

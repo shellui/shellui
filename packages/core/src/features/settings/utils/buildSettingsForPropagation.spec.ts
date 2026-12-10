@@ -941,6 +941,7 @@ describe('session marker for frames that get no token', () => {
       record('notes', ['theme', 'app-token'], 'notes'),
       record('chat', ['theme', 'app-token'], 'chat'),
       record('plain', ['theme']),
+      record('docs', ['theme'], 'docs'),
     ]);
     vi.stubGlobal('window', {
       location: { origin: 'https://shell.example' },
@@ -993,6 +994,10 @@ describe('session marker for frames that get no token', () => {
     expect(markerFor('https://wiki.example/', jwt({}))).toBeUndefined();
   });
 
+  it('sends none to an installed app that has an app id but not the app-token capability', () => {
+    expect(markerFor('https://docs.example/', jwt({}))).toBeUndefined();
+  });
+
   it('gives a config frame with an app id a marker too', () => {
     const first = markerFor('https://kanban.example/', jwt({}));
     expect(first).toBeTruthy();
@@ -1003,5 +1008,56 @@ describe('session marker for frames that get no token', () => {
     const first = markerFor('https://notes.example/', jwt({}));
     expect(markerFor('https://notes.example/', null)).toBeUndefined();
     expect(markerFor('https://notes.example/', jwt({}))).not.toBe(first);
+  });
+});
+
+describe('session marker and the backend of a frame', () => {
+  const jwt = (claims: Record<string, unknown>) =>
+    `${btoa('{}')}.${btoa(JSON.stringify({ sub: '7', company_id: 1, sid: 'a', ...claims }))}.sig`;
+  const config = {
+    backend: { type: 'shellui', url: 'https://id.example.com/', companyId: 1 },
+    navigation: [
+      { label: 'One', path: 'one', url: 'https://apps.example/one/', appId: 'one' },
+      {
+        label: 'Two',
+        path: 'two',
+        url: 'https://apps.example/two/',
+        appId: 'two',
+        backend: { url: 'https://id.directory.example/', companyId: 4 },
+      },
+    ],
+  } as unknown as ShellUIConfig;
+
+  beforeEach(() => {
+    resetSessionMarkers();
+    replaceInstalledAppRecords([]);
+    vi.stubGlobal('window', {
+      location: { origin: 'https://shell.example' },
+      matchMedia: () => ({ matches: false }),
+    });
+  });
+
+  const markerFor = (frameSrc: string) =>
+    buildSettingsForPropagation(
+      baseSettings,
+      config,
+      'en',
+      frameAuthPropagationOptions({
+        frameSrc,
+        config,
+        shellAccessToken: jwt({}),
+        getAppSession: () => ({ accessToken: jwt({ sid: 'backend-session' }) }) as AuthSession,
+        shellOrigin: 'https://shell.example',
+      }),
+    ).sessionMarker;
+
+  it('gives two frames on one origin with different backends their own markers', () => {
+    const one = markerFor('https://apps.example/one/');
+    const two = markerFor('https://apps.example/two/');
+    expect(one).toBeTruthy();
+    expect(two).toBeTruthy();
+    expect(two).not.toBe(one);
+    expect(markerFor('https://apps.example/one/')).toBe(one);
+    expect(markerFor('https://apps.example/two/')).toBe(two);
   });
 });

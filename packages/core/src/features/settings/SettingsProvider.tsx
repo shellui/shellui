@@ -71,8 +71,10 @@ const AUTH_SESSION_STORAGE_KEY = 'shellui.auth.session';
 const AUTH_LAST_USED_LOGIN_STORAGE_KEY = 'shellui.auth.last_used_login';
 
 const stripSensitiveUserFields = (settings: Settings): Settings => {
+  // A frame's session marker is made per frame when settings are pushed, never stored.
+  const { sessionMarker: _marker, ...rest } = settings;
   return {
-    ...settings,
+    ...rest,
     accessToken: null,
   };
 };

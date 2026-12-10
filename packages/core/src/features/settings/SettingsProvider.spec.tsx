@@ -164,6 +164,27 @@ describe('SettingsProvider settings messages', () => {
     expect(shownUrl()).toBe('http://127.0.0.1:11435');
   });
 
+  it('does not keep a session marker or token sent in a settings update', async () => {
+    const origin = window.location.origin;
+    frames([['settings', `${origin}/__settings/ai`]]);
+    await renderProvider();
+
+    const listener = listeners.get('SHELLUI_SETTINGS_UPDATED');
+    act(() => {
+      listener?.({
+        type: 'SHELLUI_SETTINGS_UPDATED',
+        from: ['settings'],
+        payload: {
+          settings: { accessToken: 'leaked', sessionMarker: 'copied-marker' },
+        },
+      } as ShellUIMessage);
+    });
+
+    const stored = localStorage.getItem('shellui:settings') ?? '';
+    expect(stored).not.toContain('copied-marker');
+    expect(stored).not.toContain('leaked');
+  });
+
   it('rejects a settings update relayed through another frame', async () => {
     const origin = window.location.origin;
     frames([['settings', `${origin}/__settings/ai`]]);

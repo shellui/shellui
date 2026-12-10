@@ -5,11 +5,11 @@ import { decodeJwtPayload } from '../utils/decodeJwtPayload';
 import { ensureAppBackendSession } from './appBackendSessions';
 import { normalizeBackendUrl } from './identity';
 
+import { resolveAppTokenGrant, type AppTokenTarget } from './appTokenGrant';
+
 /** A cached app token is minted again this many seconds before it expires. */
 export const APP_TOKEN_REUSE_MARGIN_SECONDS = 60;
 const MINT_TIMEOUT_MS = 10_000;
-
-import { resolveAppTokenGrant, type AppTokenTarget } from './appTokenGrant';
 
 export type { AppTokenTarget };
 const refuse = (error: AppTokenErrorCode): AppTokenTarget => ({ ok: false, error });
