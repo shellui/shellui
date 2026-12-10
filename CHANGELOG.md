@@ -18,6 +18,12 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🐛 Bug Fixes
+
+- On Windows, Tauri commands such as desktop builds and icon generation failed because the CLI picked the extensionless `tauri` shell script in `node_modules/.bin`. The CLI now runs the project's `@tauri-apps/cli/tauri.js` with the current Node binary and `shell: false` on every platform, so paths with spaces keep working and `&`, `|`, `^` or `%` in paths or arguments are never interpreted by `cmd.exe`. Only when the local package is missing does it fall back to a global `tauri`, also without a shell. On Windows that fallback cannot start the npm `tauri.cmd` shim, so install `@tauri-apps/cli` in the project.
+
 ## [0.10.2] - 2026-12-10
 
 ### ✨ Feature

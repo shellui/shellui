@@ -1,5 +1,7 @@
-import { test, describe, beforeEach, afterEach, expect } from 'vitest';
+import { test, describe, beforeEach, afterEach, expect, vi } from 'vitest';
+import { EventEmitter } from 'events';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -24,6 +26,9 @@ import {
   syncShellCapabilities,
   syncDesktopSignIn,
   removeLegacyDesktopMacos,
+  resolveTauriCli,
+  runTauriCommand,
+  generateTauriIcons,
   SHELL_WINDOW_PERMISSIONS,
   DESKTOP_SIGN_IN_PERMISSIONS,
 } from '../tauri.js';
@@ -412,5 +417,128 @@ describe('tauri utilities', () => {
     expect(fs.readFileSync(path.join(srcTauri, 'Cargo.lock'), 'utf-8')).toContain(
       'name = "shellui"',
     );
+  });
+});
+
+// Records every spawn and spawnSync of the Tauri CLI instead of running it.
+const spawnCalls = vi.hoisted(() => []);
+vi.mock('child_process', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    spawn: (command, args, options) => {
+      spawnCalls.push({ command, args, options });
+      const proc = new EventEmitter();
+      queueMicrotask(() => proc.emit('exit', 0));
+      return proc;
+    },
+    spawnSync: (command, args, options) => {
+      spawnCalls.push({ command, args, options });
+      // Stand in for the icon.png that `tauri icon` writes.
+      fs.writeFileSync(path.join(args[args.indexOf('-o') + 1], 'icon.png'), '');
+      return { status: 0, stdout: '', stderr: '' };
+    },
+  };
+});
+
+/** Create a project with a fake `@tauri-apps/cli` package that has a `tauri.js` bin. */
+function makeProjectWithTauriCli({ withPackage = true } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shellui-tauri-cli-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"fixture"}\n');
+  if (withPackage) {
+    const pkg = path.join(root, 'node_modules/@tauri-apps/cli');
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({ name: '@tauri-apps/cli', version: '2.13.0', bin: { tauri: './tauri.js' } }),
+    );
+    fs.writeFileSync(path.join(pkg, 'tauri.js'), '');
+  }
+  return root;
+}
+
+function localTauriJs(root) {
+  return path.join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
+}
+
+describe('resolveTauriCli', () => {
+  test('runs the local @tauri-apps/cli/tauri.js with the current Node binary', () => {
+    const root = makeProjectWithTauriCli();
+    try {
+      expect(resolveTauriCli(root)).toEqual({
+        command: process.execPath,
+        args: [localTauriJs(root)],
+      });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('falls back to a global tauri only when the local package is missing', () => {
+    const root = makeProjectWithTauriCli({ withPackage: false });
+    try {
+      expect(resolveTauriCli(root)).toEqual({ command: 'tauri', args: [] });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('finds @tauri-apps/cli installed in a parent folder (pnpm workspace)', () => {
+    const root = makeProjectWithTauriCli();
+    try {
+      const nested = path.join(root, 'apps', 'desktop');
+      fs.mkdirSync(nested, { recursive: true });
+      expect(resolveTauriCli(nested)).toEqual({
+        command: process.execPath,
+        args: [localTauriJs(root)],
+      });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Tauri CLI spawn options', () => {
+  let root;
+  let appDir;
+
+  beforeEach(() => {
+    spawnCalls.length = 0;
+    root = makeProjectWithTauriCli();
+    appDir = path.join(root, 'dist/app');
+    fs.mkdirSync(path.join(appDir, 'src-tauri/icons'), { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  test('runTauriCommand spawns node with tauri.js and shell: false', async () => {
+    await runTauriCommand(root, appDir, ['build', '--bundles', 'nsis']);
+    expect(spawnCalls).toHaveLength(1);
+    const [{ command, args, options }] = spawnCalls;
+    expect(command).toBe(process.execPath);
+    expect(args).toEqual([localTauriJs(root), 'build', '--bundles', 'nsis']);
+    expect(options.shell).toBe(false);
+    expect(options.cwd).toBe(appDir);
+  });
+
+  test('generateTauriIcons runs icon generation through node with shell: false', () => {
+    const source = path.join(root, 'icon.svg');
+    fs.writeFileSync(source, '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    generateTauriIcons(root, appDir, source);
+    expect(spawnCalls).toHaveLength(1);
+    const [{ command, args, options }] = spawnCalls;
+    const iconsDir = path.join(appDir, 'src-tauri', 'icons');
+    expect(command).toBe(process.execPath);
+    expect(args).toEqual([
+      localTauriJs(root),
+      'icon',
+      path.join(iconsDir, 'icon.svg'),
+      '-o',
+      iconsDir,
+    ]);
+    expect(options.shell).toBe(false);
   });
 });
