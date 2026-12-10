@@ -125,7 +125,7 @@ export default function SearchBar() {
   // The Component UI styles dark mode only through data-pf-theme="dark" on an ancestor.
   return (
     <div
-      className={styles.searchBar}
+      className={`navbar__search ${styles.searchBar}`}
       {...(colorMode === 'dark' ? {'data-pf-theme': 'dark'} : {})}>
       <button
         type="button"
