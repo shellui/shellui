@@ -5,6 +5,11 @@ import { Switch } from '../../../../components/ui/switch';
 
 const TOGGLEABLE: AppCapability[] = ['ui', 'navigate', 'storage', 'ai'];
 
+/** `app-token` is offered only to an app with an app id. Without one it would do nothing. */
+function toggleable(app: InstalledAppRecordShape): AppCapability[] {
+  return app.appId ? [...TOGGLEABLE, 'app-token'] : TOGGLEABLE;
+}
+
 interface AppPermissionsProps {
   app: InstalledAppRecordShape;
   name: string;
@@ -38,7 +43,7 @@ export function AppPermissions({
           {t('customizeNavigation.app.permissionsHint', { name })}
         </p>
         <ul className="mt-1 flex flex-col divide-y divide-border">
-          {TOGGLEABLE.map((capability) => {
+          {toggleable(app).map((capability) => {
             const capabilityLabel = tCommon(`marketplace.capability.${capability}`);
             return (
               <li key={capability}>

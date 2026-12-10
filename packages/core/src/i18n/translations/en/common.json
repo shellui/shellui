@@ -188,6 +188,7 @@
       "navigate": "Pages in this app",
       "storage": "Storage",
       "ai": "AI",
+      "app-token": "Token for this app's backend",
       "auth": "Sign-in"
     },
     "installed": "{{name}} installed. Pinned to your sidebar.",
@@ -197,7 +198,9 @@
     "unpinned": "{{name}} unpinned.",
     "undo": "Undo",
     "installWhere": "It appears in your sidebar and in My applications.",
-    "notShellui": "This app is not published by Shellui."
+    "notShellui": "This app is not published by Shellui.",
+    "appTokenTitle": "What this app receives",
+    "appTokenBody": "This app can ask Shellui for a signed token that proves who you are. The token includes your account ID, name, email address, company, groups and whether you own the company. Shellui creates a separate token for each app."
   },
   "windows": {
     "applications": "Applications",

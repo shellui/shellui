@@ -106,6 +106,8 @@ Every app installed at runtime is treated as third-party, whatever the catalog s
 
 **Navigation** for a third-party app opens only paths under its own `app/<id>` route, including descendants. The shell rejects `.` and `..` segments, including percent-encoded forms, before it navigates. A first-party app can still open the shell's built-in routes and the navigation you configured.
 
+**Token for this app's backend** (`app-token`) lets the app call `shellui.getAccessToken()` for a token made for it alone (`aud` is `app:` followed by the catalog slug). Any catalog app may ask for it. When an install or an update asks for it, the dialog also says what the app receives: your account ID, name, email address, company, groups and whether you own the company. A company app that starts asking for it asks each member again. The person can turn it off in **Permissions**. See [App tokens](/features/authentication#app-tokens-for-your-apps-own-backend).
+
 **Sign-in** and **embedded frames** are never granted to a third-party install. A payload that asks for `auth`, `safeForAuthToken`, or `childFrames` does not receive them.
 
 Third-party iframes use `referrerPolicy="no-referrer"`, a sandbox of `allow-same-origin allow-scripts allow-forms` (no popups, no top navigation), and an empty Permissions-Policy `allow` attribute. Their document URL must be HTTPS. `http://localhost` is allowed for local development. Remote icons render in an image element. Inline SVG is not injected.

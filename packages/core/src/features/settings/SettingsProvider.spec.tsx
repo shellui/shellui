@@ -31,6 +31,11 @@ vi.mock('../auth/hooks/useAuth', () => ({
   }),
 }));
 
+function MarkerProbe() {
+  const { settings } = useSettings();
+  return <output data-testid="marker">{settings.sessionMarker ?? 'none'}</output>;
+}
+
 function OllamaProbe() {
   const { settings } = useSettings();
   return <output>{settings.ai?.ollamaBaseUrl ?? ''}</output>;
@@ -162,6 +167,39 @@ describe('SettingsProvider settings messages', () => {
 
     deliver('SHELLUI_SETTINGS_UPDATED', ['cookies'], 'http://127.0.0.1:11435');
     expect(shownUrl()).toBe('http://127.0.0.1:11435');
+  });
+
+  it('does not keep a session marker or token sent in a settings update', async () => {
+    const origin = window.location.origin;
+    frames([['settings', `${origin}/__settings/ai`]]);
+    await renderProvider();
+
+    const listener = listeners.get('SHELLUI_SETTINGS_UPDATED');
+    act(() => {
+      listener?.({
+        type: 'SHELLUI_SETTINGS_UPDATED',
+        from: ['settings'],
+        payload: {
+          settings: { accessToken: 'leaked', sessionMarker: 'copied-marker' },
+        },
+      } as ShellUIMessage);
+    });
+
+    const stored = localStorage.getItem('shellui:settings') ?? '';
+    expect(stored).not.toContain('copied-marker');
+    expect(stored).not.toContain('leaked');
+  });
+
+  it('ignores a session marker stored in localStorage', async () => {
+    localStorage.setItem('shellui:settings', JSON.stringify({ sessionMarker: 'stored-marker' }));
+    await act(async () => {
+      root?.render(
+        <SettingsProvider>
+          <MarkerProbe />
+        </SettingsProvider>,
+      );
+    });
+    expect(container.querySelector('[data-testid="marker"]')?.textContent).toBe('none');
   });
 
   it('rejects a settings update relayed through another frame', async () => {

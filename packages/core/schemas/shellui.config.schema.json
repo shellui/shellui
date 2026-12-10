@@ -277,6 +277,12 @@
           "type": "boolean",
           "description": "Trust control for auth token sharing to iframe apps.\n- undefined/false: untrusted (default), access token is not shared\n- true: trusted, access token can be shared (opt-in)"
         },
+        "appId": {
+          "type": "string",
+          "description": "App id for app tokens (`shellui.getAccessToken()`), lowercase like a catalog slug (`kanban`, `acme/kanban`). The app's tokens carry `aud: app:<appId>`. Omit and the app gets no app token.",
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)?$"
+        },
         "canUpdateSettings": {
           "type": "boolean",
           "description": "Lets this app change shell settings (theme, language, layout). Off when omitted. Installed marketplace apps never get it."

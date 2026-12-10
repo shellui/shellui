@@ -55,9 +55,15 @@ import {
 import { waitForInitialSettings } from './utils/waitForInitialSettings.js';
 import { createMarketplaceClient, type MarketplaceClient } from './marketplace/client.js';
 import {
+  createAppTokenClient,
+  type AppTokenClient,
+  type GetAccessTokenOptions,
+} from './auth/appToken.js';
+import {
   bindVisibleResume,
   createSessionRequestGate,
   reconcileEmbeddedAccessToken,
+  sessionIdentity,
   SESSION_HANDOFF_RETRY_MS,
 } from './utils/embeddedSession.js';
 
@@ -253,6 +259,7 @@ export class ShellUISDK {
   ai: AiClient;
   /** Shellui Marketplace bridge. The host accepts these calls only from `marketplace.url`. */
   marketplace: MarketplaceClient;
+  private _appTokens: AppTokenClient;
   /** Cached layout chrome from settings / SHELLUI_LAYOUT_CHROME. */
   layoutChrome: LayoutChrome | null = null;
   private _autoLayoutPadding = true;
@@ -284,6 +291,26 @@ export class ShellUISDK {
     this.storage = new StorageClient(createPostMessageTransport(this));
     this.ai = new AiClient(createAiPostMessageTransport(this));
     this.marketplace = createMarketplaceClient(this);
+    this._appTokens = createAppTokenClient({
+      addMessageListener: (type, listener) => this.addMessageListener(type, listener),
+      shellAccessToken: () => this.initialSettings?.accessToken,
+    });
+  }
+
+  /**
+   * A token for this app's own backend, for example a Supabase project
+   * (`accessToken: () => shellui.getAccessToken()` in supabase-js).
+   *
+   * By default it is a short-lived token made for this app only (`aud: app:<app id>`),
+   * valid for at least 30 more seconds. It is `null` outside a shell, when the shell
+   * gives this frame no app id or no `app-token` grant, when nobody is signed in, or
+   * when the shell could not get one. It never falls back to the shell token.
+   *
+   * `{ audience: 'shell' }` returns the shell session token from settings, only for
+   * frames that already receive it.
+   */
+  getAccessToken(options?: GetAccessTokenOptions): Promise<string | null> {
+    return this._appTokens.getAccessToken(options);
   }
 
   configureMessageSecurity(options?: {
@@ -495,6 +522,10 @@ export class ShellUISDK {
 
       if (reconciled.settings.accessToken !== settings.accessToken) {
         settings.accessToken = reconciled.settings.accessToken;
+      }
+      // Another person, company or session, or nobody, must never get the previous app token.
+      if (sessionIdentity(this.initialSettings) !== sessionIdentity(reconciled.settings)) {
+        this._appTokens.clear();
       }
       this.initialSettings = reconciled.settings;
       if (reconciled.settings.layoutChrome) {
@@ -785,6 +816,24 @@ export const shellui = sdk;
 export const storage = sdk.storage;
 export const ai = sdk.ai;
 export const marketplace = sdk.marketplace;
+export const getAccessToken = (options?: GetAccessTokenOptions): Promise<string | null> =>
+  sdk.getAccessToken(options);
+export {
+  APP_AUDIENCE_PREFIX,
+  APP_ID_MAX_LENGTH,
+  APP_ID_PATTERN,
+  APP_TOKEN_MIN_VALIDITY_SECONDS,
+  APP_TOKEN_REQUEST,
+  APP_TOKEN_RESPONSE,
+  APP_TOKEN_TIMEOUT_MS,
+  isValidAppId,
+} from './auth/appToken.js';
+export type {
+  AppTokenErrorCode,
+  AppTokenRequestPayload,
+  AppTokenResponsePayload,
+  GetAccessTokenOptions,
+} from './auth/appToken.js';
 
 export type { AppCapability } from './marketplace/capabilities.js';
 export {

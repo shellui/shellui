@@ -169,6 +169,26 @@ describe('prepareInstall', () => {
   });
 });
 
+describe('prepareInstall app tokens', () => {
+  it('stores a valid appId with app-token and shows it on the confirm summary', () => {
+    const prepared = prepareInstall(
+      { ...notes, appId: 'acme/notes', capabilities: ['app-token'] },
+      baseOptions,
+    );
+    expect(prepared.ok).toBe(true);
+    if (!prepared.ok) return;
+    expect(prepared.record.appId).toBe('acme/notes');
+    expect(prepared.summary.capabilities).toContain('app-token');
+  });
+
+  it('drops an appId that is not lowercase slug format', () => {
+    for (const appId of ['Notes', 'a/b/c', 'x'.repeat(81), 42]) {
+      const prepared = prepareInstall({ ...notes, appId }, baseOptions);
+      expect(prepared.ok && 'appId' in prepared.record).toBe(false);
+    }
+  });
+});
+
 describe('cleanAppName', () => {
   it('removes hidden characters and refuses names that pass as the shell', () => {
     expect(cleanAppName('  Not\u200bes\u202e  ')).toBe('Notes');

@@ -66,6 +66,14 @@ export interface NavigationItem {
    */
   safeForAuthToken?: boolean;
   /**
+   * App id for app tokens (`shellui.getAccessToken()`), lowercase like a catalog slug
+   * (`kanban`, `acme/kanban`). The app's tokens carry `aud: app:<appId>`. Omit and the
+   * app gets no app token.
+   * @maxLength 80
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)?$
+   */
+  appId?: string;
+  /**
    * Lets this app change shell settings (theme, language, layout). Off when
    * omitted. Installed marketplace apps never get it.
    */
