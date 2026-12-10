@@ -459,8 +459,11 @@ html[data-theme='dark'] .navbar__link--active {
     align-items: center;
   }
 
+  /* One 0.25rem gap between the docs switcher items (Shellui, the Services
+     dropdown) and the search button that follows them. */
   .navbar__items > .navbar__link + .navbar__link,
-  .navbar__items > .navbar__link + .dropdown {
+  .navbar__items > .navbar__link + .dropdown,
+  .navbar__items > .dropdown + .navbar__search {
     margin-left: 0.25rem;
   }
 
