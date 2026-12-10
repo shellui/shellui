@@ -224,6 +224,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             user: parsed.user ?? null,
             accessToken: null,
           };
+          // A session marker is made per frame when settings are pushed, never read from storage.
+          const { sessionMarker: _stored, ...withoutMarker } = initialSettings;
+          initialSettings = withoutMarker;
           settingsRef.current = initialSettings;
           return initialSettings;
         }

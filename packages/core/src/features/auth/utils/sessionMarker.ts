@@ -2,7 +2,7 @@ import { decodeJwtPayload } from './decodeJwtPayload';
 
 type Entry = { session: string; marker: string };
 
-// In memory only, never persisted. One entry per frame origin and session source.
+// In memory only, never persisted. One entry per origin and session source.
 const markers = new Map<string, Entry>();
 
 function randomMarker(): string | null {

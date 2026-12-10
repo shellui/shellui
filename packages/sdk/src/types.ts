@@ -415,7 +415,7 @@ export interface Settings {
    * fresh on a new sign-in, a sign-out or a company switch, and stays the same when the session
    * token is refreshed. It is sent only to a frame that holds the `app-token` grant (an installed
    * app with the capability, or a config item with an `appId`), including one that gets no
-   * `accessToken`. It differs per frame origin and means nothing outside the shell.
+   * `accessToken`. It differs per origin and session source and means nothing outside the shell.
    */
   sessionMarker?: string | null;
   /**
