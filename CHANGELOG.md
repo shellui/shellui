@@ -18,6 +18,12 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🐛 Bug Fixes
+
+- On Windows, the CLI runs the Tauri CLI through the `tauri.cmd` shim that npm writes in `node_modules/.bin`, and starts it through a shell, which `.cmd` files need. Before, it picked the extensionless `tauri` shell script and started it without a shell, so Tauri commands such as desktop builds and icon generation failed on Windows.
+
 ## [0.10.2] - 2026-12-10
 
 ### ✨ Feature
