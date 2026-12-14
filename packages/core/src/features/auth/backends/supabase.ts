@@ -5,6 +5,7 @@ import {
   normalizeRedirectPath,
 } from '../utils';
 import { normalizeJwtUserGroups } from '../utils/decodeJwtPayload';
+import { signOutFetch } from '../utils/signOutRequest';
 import type { AuthSession, UserPreferences } from '../types';
 import type { AuthBackend } from './types';
 import { createClient } from '@supabase/supabase-js';
@@ -169,7 +170,7 @@ export const createSupabaseAuthBackend = ({
 
       const signOutUrl = new URL(`${backendUrl}/auth/v1/logout`);
       signOutUrl.searchParams.set('apikey', publishableKey);
-      await fetch(signOutUrl.toString(), {
+      await signOutFetch(signOutUrl.toString(), {
         method: 'POST',
         headers: {
           Accept: 'application/json',

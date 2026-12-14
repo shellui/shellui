@@ -156,11 +156,17 @@ With identity-service **0.5.0+**, the default OAuth delivery is a one-time `shel
 
 Browser sign-in, both social sign-in and magic link, sends PKCE S256. The start request includes `code_challenge` and `code_challenge_method=S256`, and the session exchange includes `code_verifier`. The verifier is stored in `localStorage` (`shellui.auth.web.pkce`) so a magic link opened in another tab of the same browser can finish. The verifier is not the refresh token.
 
-With the host cookie, logout is `POST /api/auth/logout`. The host revokes the session and clears the cookie. The page does not send a refresh token. Without the host routes, logout posts the refresh token when the shell still has one (`POST /api/v1/logout` with `Authorization: Bearer`) and does not send cookies. The shell then deletes the local tokens, including the refresh token in `sessionStorage`.
+Sign-out clears the local session first: stored tokens, the in-memory user, and the settings pushed to embedded apps. The account control shows the signed-out state before identity answers. The revoke request then runs in the background with `keepalive` and stops after 15s. A failure is logged and not shown in the page.
 
-When `GET /api/v1/settings` includes `logout_url`, the tab that signed out navigates to `logout_url?company_id=<id>&return_to=<url>`. `return_to` is on the shell origin, the same origin registered for `redirect_to` on `/api/v1/authorize`. Identity checks that allowlist and redirects the browser back. Tokens are already gone, so the page that loads is signed out and the shell does not open `logout_url` again. A `requiresAuth` route uses `/` as `return_to`, so you are not sent straight back to login. `/login/callback` is not used as `return_to`, so a leftover `shellui_auth_code` is not exchanged again.
+With the host cookie, that request is `POST /api/auth/logout`. The page sends the access token as `Authorization` and does not send a refresh token. The host clears the cookie in its response and revokes the refresh token captured from that cookie at `POST /api/v1/logout` without making the browser wait.
 
-An identity service that omits `logout_url` keeps the previous sign-out: tokens are revoked and cleared, and the page stays where it is. Other open tabs are not sent to `logout_url`. With BFF auth they still sign out locally when the shared refresh cookie is gone and a later refresh returns 401. The desktop app revokes tokens and stays in its window.
+Without the host routes, the shell posts `POST /api/v1/logout` with `Authorization: Bearer` and the refresh token when it has one. It does not send cookies.
+
+A session stored while that request is still open stays. The late response does not clear it, and a token refresh that was already in flight does not clear it either. A click or Enter after sign-out, including opening the login page, skips navigation to `logout_url`.
+
+When `GET /api/v1/settings` includes `logout_url`, the tab that signed out navigates to `logout_url?company_id=<id>&return_to=<url>` without waiting for the revoke (`keepalive` keeps the request alive across that navigation). `return_to` is on the shell origin, the same origin registered for `redirect_to` on `/api/v1/authorize`. Identity checks that allowlist and redirects the browser back. Tokens are already gone, so the page that loads is signed out and the shell does not open `logout_url` again. A `requiresAuth` route uses `/` as `return_to`, so you are not sent straight back to login. `/login/callback` is not used as `return_to`, so a leftover `shellui_auth_code` is not exchanged again.
+
+An identity service that omits `logout_url` keeps the local sign-out on the same page: the shell clears the session and revokes in the background. Other open tabs are not sent to `logout_url`. With the host cookie they still sign out locally when the shared refresh cookie is gone and a later refresh returns 401. The desktop app revokes tokens and stays in its window.
 
 Register the identity callback URL on GitHub/Google/Microsoft (not each shell URL). Add every browser shell **origin** to the company OAuth redirect allowlist so `redirect_to` is accepted.
 
