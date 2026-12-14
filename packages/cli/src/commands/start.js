@@ -19,7 +19,7 @@ import {
 } from '../utils/index.js';
 import { serviceWorkerDevPlugin } from '../utils/service-worker-plugin.js';
 import { sentryTunnelPlugin } from '../utils/sentry-tunnel-plugin.js';
-import { authBffPlugin } from '../utils/auth-bff-plugin.js';
+import { authBffPlugin, flushAuthBffLogoutRevocations } from '../utils/auth-bff-plugin.js';
 import { shellCspPlugin } from '../utils/shell-csp-plugin.js';
 import { applyDesktopDevLinkScheme, desktopDevLinkPlugin } from '../utils/desktop-dev-link.js';
 import { initCommand } from './init.js';
@@ -162,6 +162,11 @@ async function shutdown(code = 0) {
       // ignore
     }
     currentServer = null;
+  }
+  try {
+    await flushAuthBffLogoutRevocations();
+  } catch {
+    // A failed revoke was already logged. Shutdown still exits.
   }
   process.exit(code);
 }

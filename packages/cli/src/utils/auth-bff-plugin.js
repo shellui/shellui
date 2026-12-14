@@ -630,8 +630,18 @@ export async function dispatchAuthBff({
           body: { refresh_token: refreshToken },
         })
         .then(
-          () => undefined,
-          () => undefined,
+          (result) => {
+            if (!result?.ok) {
+              console.error(
+                '[shellui-auth-bff] logout revoke failed',
+                typeof result?.status === 'number' ? result.status : 'no status',
+              );
+            }
+          },
+          (error) => {
+            const message = error instanceof Error ? error.message : 'request failed';
+            console.error('[shellui-auth-bff] logout revoke failed', message);
+          },
         );
       logoutRevocations.add(pending);
       void pending.finally(() => logoutRevocations.delete(pending));

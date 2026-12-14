@@ -13,6 +13,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'src/features/auth/utils/**/*.spec.ts',
+      'src/features/auth/AuthProvider.spec.tsx',
       'src/features/auth/backends/**/*.spec.ts',
       'src/features/auth/appBackend/**/*.spec.ts',
       'src/features/auth/appBackend/**/*.spec.tsx',

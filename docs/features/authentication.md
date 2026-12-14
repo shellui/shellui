@@ -162,7 +162,7 @@ With the host cookie, that request is `POST /api/auth/logout`. The page sends th
 
 Without the host routes, the shell posts `POST /api/v1/logout` with `Authorization: Bearer` and the refresh token when it has one. It does not send cookies.
 
-A session stored while that request is still open stays. The late response does not clear it, and a token refresh that was already in flight does not clear it either. A click or Enter after sign-out, including opening the login page, skips navigation to `logout_url`.
+A session stored while that request is still open stays on this page. The late response does not clear it, and a token refresh that was already in flight does not clear it here either. The revoke request is not cancelled. Starting OAuth, a magic link, or a wallet skips navigation to `logout_url`.
 
 When `GET /api/v1/settings` includes `logout_url`, the tab that signed out navigates to `logout_url?company_id=<id>&return_to=<url>` without waiting for the revoke (`keepalive` keeps the request alive across that navigation). `return_to` is on the shell origin, the same origin registered for `redirect_to` on `/api/v1/authorize`. Identity checks that allowlist and redirects the browser back. Tokens are already gone, so the page that loads is signed out and the shell does not open `logout_url` again. A `requiresAuth` route uses `/` as `return_to`, so you are not sent straight back to login. `/login/callback` is not used as `return_to`, so a leftover `shellui_auth_code` is not exchanged again.
 

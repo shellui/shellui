@@ -1,5 +1,5 @@
 import http from 'http';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   assertShellPost,
   buildRefreshCookie,
@@ -538,6 +538,34 @@ describe('dispatchAuthBff refresh and logout', () => {
     } finally {
       release();
       await flushAuthBffLogoutRevocations();
+      await identity.close();
+    }
+  });
+
+  test('logout logs a failed identity revoke without the refresh token', async () => {
+    delete process.env.SHELLUI_BFF_BACKEND_URL;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const identity = await withIdentity(() => ({ status: 500, body: { error: 'down' } }));
+    try {
+      const result = await dispatchAuthBff({
+        method: 'POST',
+        pathname: '/logout',
+        headers: shellPostHeaders({
+          authorization: 'Bearer access-1',
+          cookie: 'shellui_refresh=refresh-secret',
+        }),
+        body: {},
+        shelluiConfig: shellConfig(identity.url),
+        secure: true,
+      });
+      expect(result.status).toBe(204);
+      await flushAuthBffLogoutRevocations();
+      const logged = errorSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(logged).toContain('[shellui-auth-bff] logout revoke failed');
+      expect(logged).toContain('500');
+      expect(logged).not.toContain('refresh-secret');
+    } finally {
+      errorSpy.mockRestore();
       await identity.close();
     }
   });
