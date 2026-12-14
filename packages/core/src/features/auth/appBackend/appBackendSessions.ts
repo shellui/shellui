@@ -421,7 +421,7 @@ export async function ensureConfiguredAppBackends(
 }
 
 /** Drop every app session. Refresh tokens for the shell session are left in place. */
-export async function endAppBackendSessions(): Promise<void> {
+export async function endAppBackendSessions(signal?: AbortSignal): Promise<void> {
   const snapshot = [...memory.values()];
   memory.clear();
   for (const timer of refreshTimers.values()) clearTimeout(timer);
@@ -434,7 +434,7 @@ export async function endAppBackendSessions(): Promise<void> {
   await Promise.all(
     snapshot.map(async (entry) => {
       try {
-        await backendFactory(toBackendConfig(entry.identity)).logout(entry.session);
+        await backendFactory(toBackendConfig(entry.identity)).logout(entry.session, signal);
       } catch {
         // The local session is already gone.
       }

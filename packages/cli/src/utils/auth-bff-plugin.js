@@ -365,9 +365,59 @@ export const identityHttp = {
 /** In-flight identity revokes started by logout. The HTTP response does not wait on these. */
 const logoutRevocations = new Set();
 
-/** Resolves when every logout revoke started so far has settled. */
-export function flushAuthBffLogoutRevocations() {
-  return Promise.all([...logoutRevocations]);
+/** Shutdown waits this long for identity revokes, then exits anyway. */
+export const LOGOUT_REVOKE_FLUSH_MS = 5_000;
+
+/**
+ * Wait for logout revokes that have already started.
+ * A slow or trickling identity call cannot hold shutdown past `timeoutMs`.
+ * @param {number} [timeoutMs]
+ */
+export function flushAuthBffLogoutRevocations(timeoutMs = LOGOUT_REVOKE_FLUSH_MS) {
+  const pending = Promise.all([...logoutRevocations]);
+  let timer;
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(resolve, timeoutMs);
+  });
+  return Promise.race([pending, limit]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The first shutdown signal should run the flush. A later signal exits at once
+ * so a second Ctrl+C is not stuck behind that wait.
+ * @param {(code?: number) => void} exit
+ */
+export function createShutdownSignal(exit) {
+  let started = false;
+  return function onShutdownSignal(code = 0) {
+    if (started) {
+      exit(code);
+      return true;
+    }
+    started = true;
+    return false;
+  };
+}
+
+/**
+ * Stop accepting connections, then wait for revokes those connections started.
+ * A logout that is already on the socket is handled before the flush snapshot.
+ * @param {{ close: (cb: () => void) => void }} server
+ * @param {{ flush: () => Promise<unknown>, exit: (code?: number) => void }} hooks
+ */
+export function closeThenFlushRevokes(server, { flush, exit }) {
+  const again = createShutdownSignal(exit);
+  return function shutdown() {
+    if (again(0)) return;
+    server.close(() => {
+      void Promise.resolve()
+        .then(() => flush())
+        .catch(() => {
+          // A failed revoke was already logged.
+        })
+        .finally(() => exit(0));
+    });
+  };
 }
 
 function jsonHeaders() {

@@ -22,6 +22,8 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### 🐛 Bug Fixes
 
+- Stopping the dev server or `serve:dist` waits at most 5s for a logout revoke that is already in flight. A second Ctrl+C exits at once. The preview server stops accepting connections before that wait, so a logout already on the socket is still revoked.
+
 - Sign-out clears the local session, stored tokens, and embedded-app settings before identity answers. `POST /api/v1/logout` (and `POST /api/auth/logout` when the host holds the refresh cookie) runs in the background with `keepalive` and a 15s timeout. The host clears that cookie in the logout response and revokes the captured refresh token afterward, so a slow identity call cannot overwrite a newer cookie. A sign-in that stores a new session while the revoke is still open keeps that session, and does not cancel the revoke.
 
 - On Windows, Tauri commands such as desktop builds and icon generation failed because the CLI picked the extensionless `tauri` shell script in `node_modules/.bin`. The CLI now runs the project's `@tauri-apps/cli/tauri.js` with the current Node binary and `shell: false` on every platform, so paths with spaces keep working and `&`, `|`, `^` or `%` in paths or arguments are never interpreted by `cmd.exe`. Only when the local package is missing does it fall back to a global `tauri`, also without a shell. On Windows that fallback cannot start the npm `tauri.cmd` shim, so install `@tauri-apps/cli` in the project.

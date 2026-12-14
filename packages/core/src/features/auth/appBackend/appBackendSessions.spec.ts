@@ -188,7 +188,10 @@ describe('app backend sessions', () => {
 
     expect(getAppBackendSession(directory.key)).toBeNull();
     expect(sessionStorage.getItem(AUTH_REFRESH_STORAGE_KEY)).toBe('shell-refresh');
-    expect(logout).toHaveBeenCalledWith(expect.objectContaining({ accessToken: FOREIGN_TOKEN }));
+    expect(logout).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: FOREIGN_TOKEN }),
+      undefined,
+    );
     const dumped = JSON.stringify(
       [...Array(sessionStorage.length).keys()].map((index) => sessionStorage.key(index)),
     );

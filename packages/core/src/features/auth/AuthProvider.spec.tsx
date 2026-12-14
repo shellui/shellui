@@ -162,12 +162,13 @@ describe('AuthProvider sign-out races', () => {
       'https://auth.example.com/oauth/logout?company_id=7',
     );
     backend.logout.mockReset();
-    backend.logout.mockImplementation(async (current: AuthSession | null) => {
+    backend.logout.mockImplementation(async (current: AuthSession | null, signal?: AbortSignal) => {
       if (!current?.accessToken) return;
       await signOutFetch('https://auth.example.com/api/v1/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${current.accessToken}` },
         body: JSON.stringify({ refresh_token: current.refreshToken }),
+        signal,
       });
     });
     vi.stubGlobal(
@@ -269,12 +270,14 @@ describe('AuthProvider sign-out races', () => {
       await Promise.resolve();
     });
     await waitFor(() => output().dataset.state ?? '', 'out');
+    const signal = logoutSignals[0];
     await act(async () => {
       await api.current.completeOAuthSessionCallback({
         authCode: 'code-new',
         redirectTo: `${window.location.origin}/login/callback`,
       });
     });
+    expect(signal?.aborted).toBe(false);
     releaseSettings('https://auth.example.com/oauth/logout?company_id=7');
     await act(async () => {
       await done;
@@ -282,6 +285,7 @@ describe('AuthProvider sign-out races', () => {
     releaseLogout(new Response(null, { status: 204 }));
     await flush();
     await flush();
+    expect(signal?.aborted).toBe(false);
     expect(output().dataset.state).toBe('in');
     expect(output().dataset.email).toBe('grace@example.com');
     expect(sessionStorage.getItem(AUTH_REFRESH_STORAGE_KEY)).toBe('refresh-new');
@@ -321,6 +325,9 @@ describe('AuthProvider sign-out races', () => {
       await Promise.resolve();
     });
     await waitFor(() => output().dataset.state ?? '', 'out');
+    // The old click guard armed itself on a zero-delay timer. A real wait lets
+    // that timer run, so this test fails if the guard comes back.
+    await new Promise((resolve) => setTimeout(resolve, 30));
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
