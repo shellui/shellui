@@ -1,16 +1,16 @@
 /**
  * Sign-out drops the local session first, then revokes it in the background.
- * A session stored after `beginSignOut` bumps the epoch. The in-flight revoke
- * must not clear that session, and `logout_url` navigation is skipped.
+ * A session stored after `beginSignOut` bumps the epoch so the page ignores
+ * that revoke's result. The request itself keeps running: the host has already
+ * cleared its cookie, and cancelling it would leave the old refresh token valid.
  */
 
 export const SIGN_OUT_TIMEOUT_MS = 15_000;
 
 let epoch = 0;
 let active: AbortController | null = null;
-let timeoutId: ReturnType<typeof setTimeout> | null = null;
 let navigationBlocked = false;
-let removeNavigationGuard: (() => void) | null = null;
+const inflight = new Set<AbortController>();
 
 export function currentAuthEpoch(): number {
   return epoch;
@@ -25,88 +25,37 @@ export function currentSignOutSignal(): AbortSignal | undefined {
   return active?.signal;
 }
 
-function clearSignOutTimer(): void {
-  if (timeoutId !== null) {
-    clearTimeout(timeoutId);
-    timeoutId = null;
-  }
+function trackSignOut(controller: AbortController): void {
+  inflight.add(controller);
+  const timer = setTimeout(() => controller.abort(), SIGN_OUT_TIMEOUT_MS);
+  controller.signal.addEventListener(
+    'abort',
+    () => {
+      clearTimeout(timer);
+      inflight.delete(controller);
+      if (active === controller) active = null;
+    },
+    { once: true },
+  );
 }
 
-function removeGuard(): void {
-  removeNavigationGuard?.();
-  removeNavigationGuard = null;
-}
-
-/**
- * A click or Enter after sign-out means the person is moving on (usually to
- * sign in). Do not follow `logout_url` over that.
- */
-function armNavigationGuard(): void {
-  const doc = globalThis.document;
-  if (!doc?.addEventListener) return;
-
-  let detach = () => {};
-  const stop = () => {
-    navigationBlocked = true;
-    detach();
-  };
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' || event.key === ' ') stop();
-  };
-  const armId = setTimeout(() => {
-    if (navigationBlocked) return;
-    doc.addEventListener('click', stop, true);
-    doc.addEventListener('keydown', onKey, true);
-    detach = () => {
-      doc.removeEventListener('click', stop, true);
-      doc.removeEventListener('keydown', onKey, true);
-    };
-    removeNavigationGuard = detach;
-  }, 0);
-  removeNavigationGuard = () => {
-    clearTimeout(armId);
-    detach();
-  };
-}
-
-/** Mark this sign-out as the current epoch and arm its abort signal. */
+/** Mark this sign-out as the current epoch and arm a timeout for its revoke. */
 export function beginSignOut(): number {
-  active?.abort();
-  clearSignOutTimer();
-  removeGuard();
   navigationBlocked = false;
   epoch += 1;
   const controller = new AbortController();
   active = controller;
-  timeoutId = setTimeout(() => {
-    if (active !== controller) return;
-    controller.abort();
-    if (active === controller) active = null;
-    removeGuard();
-  }, SIGN_OUT_TIMEOUT_MS);
-  controller.signal.addEventListener(
-    'abort',
-    () => {
-      if (active === controller) clearSignOutTimer();
-    },
-    { once: true },
-  );
-  armNavigationGuard();
+  trackSignOut(controller);
   return epoch;
 }
 
 /**
- * A new session is stored. The sign-out that started earlier must not apply
- * its response, including a host `Set-Cookie` that would clear this session.
+ * A new session is stored. Later page updates from the sign-out are ignored.
+ * The revoke request is left running.
  */
 export function commitSessionEpoch(): number {
   epoch += 1;
-  const controller = active;
-  active = null;
-  clearSignOutTimer();
   navigationBlocked = true;
-  removeGuard();
-  controller?.abort();
   return epoch;
 }
 
@@ -122,7 +71,7 @@ export function signOutMayNavigate(epochAtSignOut: number): boolean {
 /**
  * `POST` logout with `keepalive` so the request can finish after `logout_url`
  * navigation. `Authorization` is required, so `sendBeacon` is not used.
- * The signal aborts on timeout or when a newer session is stored.
+ * The signal aborts on the sign-out timeout only.
  */
 export async function signOutFetch(
   input: RequestInfo | URL,
@@ -140,11 +89,9 @@ export async function signOutFetch(
 }
 
 export function resetSignOutStateForTests(): void {
-  const controller = active;
+  for (const controller of inflight) controller.abort();
+  inflight.clear();
   active = null;
-  clearSignOutTimer();
-  removeGuard();
   navigationBlocked = false;
   epoch = 0;
-  controller?.abort();
 }

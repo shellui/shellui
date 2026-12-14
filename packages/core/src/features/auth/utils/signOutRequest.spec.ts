@@ -3,6 +3,7 @@ import {
   SIGN_OUT_TIMEOUT_MS,
   authEpochStill,
   beginSignOut,
+  blockSignOutNavigation,
   commitSessionEpoch,
   currentSignOutSignal,
   resetSignOutStateForTests,
@@ -17,37 +18,35 @@ afterEach(() => {
 });
 
 describe('sign-out epoch', () => {
-  test('a late sign-out does not clear a session stored after it started', () => {
-    const epoch = beginSignOut();
-    let stored = 'old-access-token';
-    commitSessionEpoch();
-    stored = 'new-access-token';
-    if (authEpochStill(epoch)) stored = '';
-    expect(stored).toBe('new-access-token');
-    expect(currentSignOutSignal()).toBeUndefined();
-  });
-
-  test('storing a session aborts the in-flight revoke', async () => {
-    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          reject(new DOMException('The operation was aborted.', 'AbortError'));
-        });
-      });
-    });
+  test('a session stored after sign-out is not the sign-out epoch, and the revoke keeps running', async () => {
+    let finish: (response: Response) => void = () => {};
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
     vi.stubGlobal('fetch', fetchMock);
-    beginSignOut();
+    const epoch = beginSignOut();
     const pending = signOutFetch('https://auth.example.com/api/v1/logout', {
       method: 'POST',
       headers: { Authorization: 'Bearer old-access' },
-      body: JSON.stringify({ refresh_token: 'old-refresh' }),
     });
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
-    expect(init.keepalive).toBe(true);
-    expect(init.signal).toBe(currentSignOutSignal());
+    const signal = currentSignOutSignal();
     commitSessionEpoch();
-    await expect(pending).rejects.toThrow(/aborted/i);
-    expect(init.signal?.aborted).toBe(true);
+    expect(authEpochStill(epoch)).toBe(false);
+    expect(signal?.aborted).toBe(false);
+    expect(signOutMayNavigate(epoch)).toBe(false);
+    finish(new Response(null, { status: 204 }));
+    await pending;
+  });
+
+  test('a second sign-out does not abort the first revoke', () => {
+    beginSignOut();
+    const first = currentSignOutSignal();
+    beginSignOut();
+    expect(first?.aborted).toBe(false);
+    expect(currentSignOutSignal()).not.toBe(first);
   });
 
   test('the timeout aborts the revoke and still counts as this sign-out', () => {
@@ -60,22 +59,11 @@ describe('sign-out epoch', () => {
     expect(authEpochStill(epoch)).toBe(true);
   });
 
-  test('a click after sign-out cancels logout_url navigation and leaves the revoke running', () => {
-    const clicks = new Set<(event: Event) => void>();
-    vi.stubGlobal('document', {
-      addEventListener: (type: string, listener: (event: Event) => void) => {
-        if (type === 'click') clicks.add(listener);
-      },
-      removeEventListener: (type: string, listener: (event: Event) => void) => {
-        if (type === 'click') clicks.delete(listener);
-      },
-    });
-    vi.useFakeTimers();
+  test('starting sign-in skips logout_url navigation and leaves the revoke running', () => {
     const epoch = beginSignOut();
     const signal = currentSignOutSignal();
-    vi.advanceTimersByTime(0);
     expect(signOutMayNavigate(epoch)).toBe(true);
-    for (const listener of clicks) listener(new Event('click'));
+    blockSignOutNavigation();
     expect(signOutMayNavigate(epoch)).toBe(false);
     expect(authEpochStill(epoch)).toBe(true);
     expect(signal?.aborted).toBe(false);

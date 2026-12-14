@@ -9,7 +9,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadConfig } from '../src/utils/config.js';
-import { handleAuthBffRequest, isBffHostEnabled } from '../src/utils/auth-bff-plugin.js';
+import {
+  flushAuthBffLogoutRevocations,
+  handleAuthBffRequest,
+  isBffHostEnabled,
+} from '../src/utils/auth-bff-plugin.js';
 import { resolveShellCspHeaders } from '../src/utils/csp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -143,7 +147,13 @@ server.listen(port, () => {
 
 function shutdown() {
   console.log('\nServer stopped.');
-  server.close(() => process.exit(0));
+  void flushAuthBffLogoutRevocations()
+    .catch(() => {
+      // A failed revoke was already logged.
+    })
+    .finally(() => {
+      server.close(() => process.exit(0));
+    });
 }
 
 process.on('SIGINT', shutdown);
