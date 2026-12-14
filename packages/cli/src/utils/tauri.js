@@ -664,14 +664,37 @@ function toPosixPath(value) {
 }
 
 /**
- * Resolve the tauri CLI binary for a project
+ * Find the `@tauri-apps/cli/tauri.js` bin entry installed in the project or one of
+ * its parent folders (npm, yarn and pnpm layouts, including pnpm workspaces).
+ * Global install folders are not searched.
  * @param {string} projectRoot
- * @returns {string}
+ * @returns {string | null}
+ */
+function findLocalTauriJs(projectRoot) {
+  let dir = path.resolve(projectRoot);
+  for (;;) {
+    const candidate = path.join(dir, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+/**
+ * Resolve how to start the Tauri CLI for a project, without a shell on any platform.
+ * Prefers the project's own `@tauri-apps/cli/tauri.js` (the package bin entry), run
+ * with the current Node binary. Falls back to a global `tauri` on PATH only when the
+ * local package is missing.
+ * @param {string} projectRoot
+ * @returns {{ command: string, args: string[] }}
  */
 export function resolveTauriCli(projectRoot) {
-  const localBin = path.join(projectRoot, 'node_modules/.bin/tauri');
-  if (fs.existsSync(localBin)) return localBin;
-  return 'tauri';
+  const tauriJs = findLocalTauriJs(projectRoot);
+  if (tauriJs) return { command: process.execPath, args: [tauriJs] };
+  // Node cannot start a Windows `.cmd` shim without a shell, so a global-only
+  // install may not run there. Projects get `@tauri-apps/cli` from ensureTauriDeps.
+  return { command: 'tauri', args: [] };
 }
 
 /**
@@ -759,11 +782,15 @@ export function generateTauriIcons(projectRoot, appDir, sourceIconPath) {
 
   console.log(pc.blue('Generating platform icons from source icon...'));
   const tauriCli = resolveTauriCli(projectRoot);
-  const iconResult = spawnSync(tauriCli, ['icon', destPath, '-o', iconsDir], {
-    cwd: appDir,
-    encoding: 'utf8',
-    shell: false,
-  });
+  const iconResult = spawnSync(
+    tauriCli.command,
+    [...tauriCli.args, 'icon', destPath, '-o', iconsDir],
+    {
+      cwd: appDir,
+      encoding: 'utf8',
+      shell: false,
+    },
+  );
 
   if (iconResult.status !== 0) {
     const details = [iconResult.stderr, iconResult.stdout].filter(Boolean).join('\n').trim();
@@ -916,7 +943,7 @@ export function runTauriCommand(projectRoot, appDir, args) {
   const tauriCli = resolveTauriCli(projectRoot);
 
   return new Promise((resolve, reject) => {
-    const proc = spawn(tauriCli, args, {
+    const proc = spawn(tauriCli.command, [...tauriCli.args, ...args], {
       cwd: appDir,
       stdio: 'inherit',
       shell: false,

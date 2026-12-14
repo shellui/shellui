@@ -152,6 +152,7 @@ describe('host cookie session', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/logout');
     expect(init.method).toBe('POST');
     expect(init.credentials).toBe('include');
+    expect(init.keepalive).toBe(true);
     expect(init.body).toBeUndefined();
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer access-1');
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');

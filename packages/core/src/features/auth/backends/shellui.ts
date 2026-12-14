@@ -11,6 +11,7 @@ import { AuthRequestError } from '../utils/authRequestError';
 import { clearWebPkce, prepareWebPkce } from '../utils/webPkce';
 import { getShellUILoginCompanyId } from '../utils/clientLoginContext';
 import { buildIdentityBrowserLogoutUrl } from '../utils/identityBrowserLogout';
+import { signOutFetch } from '../utils/signOutRequest';
 import type { AuthSession, AuthSettings, UserPreferences } from '../types';
 import type { AuthBackend } from './types';
 
@@ -215,12 +216,12 @@ export const createShellUIAuthBackend = ({
     startWeb3Ethereum: async () => {
       throw new Error('Ethereum wallet login is not supported by the shellui backend.');
     },
-    logout: async (session) => {
+    logout: async (session, signal) => {
       if (!backendUrl || !session?.accessToken) {
         return;
       }
       const endpoint = new URL(`${backendUrl}/api/v1/logout`);
-      await fetch(endpoint.toString(), {
+      await signOutFetch(endpoint.toString(), {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -230,6 +231,7 @@ export const createShellUIAuthBackend = ({
         body: JSON.stringify({
           ...(session.refreshToken ? { refresh_token: session.refreshToken } : {}),
         }),
+        signal,
       });
     },
     resolveIdentityBrowserLogoutUrl: async (returnTo) => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { NavigationItem } from '../../config/types';
 import {
   buildIdentityBrowserLogoutUrl,
@@ -116,11 +116,16 @@ describe('resolveLogoutReturnTo', () => {
 });
 
 describe('finishShellSignOut', () => {
-  test('revokes and clears before navigating', async () => {
+  test('clears, starts revoke, then navigates without waiting for revoke', async () => {
     const order: string[] = [];
+    let releaseRevoke: () => void = () => {};
+    const revokeGate = new Promise<void>((resolve) => {
+      releaseRevoke = resolve;
+    });
     const navigated = await finishShellSignOut({
-      revoke: async () => {
+      revoke: () => {
         order.push('revoke');
+        return revokeGate;
       },
       clearLocal: () => {
         order.push('clear');
@@ -136,11 +141,14 @@ describe('finishShellSignOut', () => {
     });
 
     expect(navigated).toBe(true);
-    expect(order).toEqual(['revoke', 'clear', 'settings', 'navigate']);
+    expect(order).toEqual(['clear', 'revoke', 'settings', 'navigate']);
+    releaseRevoke();
+    await revokeGate;
   });
 
   test('still clears when revoke fails, and skips navigation without logout_url', async () => {
     const order: string[] = [];
+    const errors: unknown[] = [];
     const navigated = await finishShellSignOut({
       revoke: async () => {
         order.push('revoke');
@@ -154,10 +162,54 @@ describe('finishShellSignOut', () => {
         order.push('navigate');
       },
       initiatedHere: true,
+      onRevokeError: (error) => {
+        errors.push(error);
+      },
+    });
+    await Promise.resolve();
+
+    expect(navigated).toBe(false);
+    expect(order).toEqual(['clear', 'revoke']);
+    expect(errors).toHaveLength(1);
+  });
+
+  test('a superseded revoke does not report the failure', async () => {
+    const errors: unknown[] = [];
+    let rejectRevoke: (error: unknown) => void = () => {};
+    const navigated = await finishShellSignOut({
+      revoke: () =>
+        new Promise<void>((_, reject) => {
+          rejectRevoke = reject;
+        }),
+      clearLocal: () => {},
+      readBrowserLogoutUrl: async () => null,
+      navigate: () => {},
+      initiatedHere: true,
+      signOutIsCurrent: () => false,
+      onRevokeError: (error) => {
+        errors.push(error);
+      },
+    });
+    rejectRevoke(new Error('aborted'));
+    await Promise.resolve();
+
+    expect(navigated).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('skips logout_url navigation once sign-in has started', async () => {
+    const navigate = vi.fn();
+    const navigated = await finishShellSignOut({
+      revoke: async () => {},
+      clearLocal: () => {},
+      readBrowserLogoutUrl: async () => 'https://auth.example.com/oauth/logout',
+      navigate,
+      initiatedHere: true,
+      mayNavigate: () => false,
     });
 
     expect(navigated).toBe(false);
-    expect(order).toEqual(['revoke', 'clear']);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   test('a tab that did not start sign-out clears tokens and does not navigate', async () => {
@@ -180,6 +232,6 @@ describe('finishShellSignOut', () => {
     });
 
     expect(navigated).toBe(false);
-    expect(order).toEqual(['revoke', 'clear']);
+    expect(order).toEqual(['clear', 'revoke']);
   });
 });

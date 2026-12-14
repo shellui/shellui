@@ -60,6 +60,16 @@ import { normalizeDesktopScheme } from './utils/desktopAuthCallback';
 import type { DeleteAccountResultStatus, UpdateProfileResult } from './shellAccountRequests';
 import { accessTokenRefreshDue } from './utils/accessTokenRefreshDue';
 import { finishShellSignOut, resolveLogoutReturnTo } from './utils/identityBrowserLogout';
+import {
+  applyIfSignOutCurrent,
+  authEpochStill,
+  beginSignOut,
+  blockSignOutNavigation,
+  commitSessionEpoch,
+  currentAuthEpoch,
+  currentSignOutSignal,
+  signOutMayNavigate,
+} from './utils/signOutRequest';
 import { registerFrameSessionRefresher } from './utils/frameSessionRefresher';
 
 const logger = getLogger('shellcore');
@@ -187,29 +197,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const flight: { current: Promise<string | null> | null } = { current: null };
     flight.current = (async () => {
+      const epochAtStart = currentAuthEpoch();
       try {
         const next = await refreshAuthSession(current, now);
-        if (!next) return sessionRef.current?.accessToken ?? null;
-        if (next.refreshToken) {
-          persistAuthSession(next);
-        } else {
-          rememberHostCookieSession(next);
-        }
-        sessionRef.current = next;
-        setSession(next);
-        return next.accessToken;
+        // Sign-out or a new login happened while this refresh was open.
+        let storedToken: string | null = null;
+        const kept = applyIfSignOutCurrent(epochAtStart, () => {
+          if (!next) return;
+          if (next.refreshToken) {
+            persistAuthSession(next);
+          } else {
+            rememberHostCookieSession(next);
+          }
+          sessionRef.current = next;
+          setSession(next);
+          storedToken = next.accessToken;
+        });
+        if (!kept || !storedToken) return sessionRef.current?.accessToken ?? null;
+        return storedToken;
       } catch (err) {
         logger.error('Token refresh failed', { err });
-        const message = err instanceof Error ? err.message : '';
-        if (/\b401\b/.test(message)) {
-          // Refresh failed in this tab (including after another tab cleared the
-          // shared BFF cookie). Drop the local session only. The identity
-          // browser logout navigation belongs to the tab that called logout().
-          clearStoredAuthSession();
-          sessionRef.current = null;
-          setSession(null);
-          return null;
-        }
+        let dropped = false;
+        const kept = applyIfSignOutCurrent(epochAtStart, () => {
+          const message = err instanceof Error ? err.message : '';
+          if (/\b401\b/.test(message)) {
+            // Refresh failed in this tab (including after another tab cleared the
+            // shared BFF cookie). Drop the local session only. The identity
+            // browser logout navigation belongs to the tab that called logout().
+            clearStoredAuthSession();
+            sessionRef.current = null;
+            setSession(null);
+            dropped = true;
+          }
+        });
+        if (kept && dropped) return null;
         return sessionRef.current?.accessToken ?? null;
       } finally {
         if (refreshInFlightRef.current === flight.current) refreshInFlightRef.current = null;
@@ -436,6 +457,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const startOAuth = useCallback(
     (provider: string, redirectPath = urls.login, oauthClientId?: number) => {
+      blockSignOutNavigation();
       try {
         setError(null);
         setErrorCode(null);
@@ -477,6 +499,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const persistOAuthSession = useCallback(
     async (nextSession: AuthSession, options?: { hideRefreshToken?: boolean }) => {
+      // Drop a sign-out that started before this session existed.
+      commitSessionEpoch();
       try {
         const committed = await commitAuthSession(nextSession, options);
         setSession(committed);
@@ -595,6 +619,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const startWeb3Ethereum = useCallback(async () => {
+    blockSignOutNavigation();
     try {
       setError(null);
       setErrorCode(null);
@@ -604,6 +629,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setErrorCode(null);
         return false;
       }
+      commitSessionEpoch();
       const committed = await commitAuthSession(nextSession);
       setSession(committed);
       return true;
@@ -618,6 +644,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const sendMagicLink = useCallback(
     async (email: string, redirectPath = urls.loginCallback) => {
+      blockSignOutNavigation();
       const liveTauri = tauriRuntime || isLiveTauriRuntime();
       try {
         if (shouldUseDesktopSignIn(config, liveTauri)) {
@@ -657,6 +684,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const syncUserPreferences = useCallback(
     async (preferences: UserPreferences) => {
       const gen = ++preferencesSyncGenRef.current;
+      const epochAtStart = currentAuthEpoch();
       const sessionAtStart = sessionRef.current;
       try {
         await backend.syncUserPreferences(sessionAtStart, preferences);
@@ -678,11 +706,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           logger.error('Failed to refresh auth session after syncing preferences', { refreshErr });
         }
         if (gen !== preferencesSyncGenRef.current) return;
-
-        if (!nextSession && sessionAtStart) {
-          nextSession = { ...sessionAtStart, userPreferences: preferences };
-        }
-        if (nextSession) {
+        applyIfSignOutCurrent(epochAtStart, () => {
+          if (!nextSession && sessionAtStart) {
+            nextSession = { ...sessionAtStart, userPreferences: preferences };
+          }
+          if (!nextSession) return;
           // Keep stored snapshot aligned with what we synced (JWT claims can lag the PUT).
           nextSession = { ...nextSession, userPreferences: preferences };
           if (typeof window !== 'undefined' && window.parent === window) {
@@ -693,7 +721,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             }
           }
           setSession(nextSession);
-        }
+        });
       } catch (err) {
         logger.error('Failed to sync user preferences to auth provider metadata', { err });
       }
@@ -717,26 +745,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // the system browser). Navigating it would leave the app.
       const initiatedHere = topLevel && !isLiveTauriRuntime();
       const current = sessionRef.current;
+      const epoch = beginSignOut();
+      const signal = currentSignOutSignal();
 
       const navigated = await finishShellSignOut({
         revoke: async () => {
+          // Clear app sessions before the first await so a fast re-login can
+          // store new ones without this call wiping them.
+          const appSignOut = endAppBackendSessions(signal);
+          let failure: unknown = null;
           try {
             const useHost = await refreshUsesHostCookie();
-            if (useHost) {
-              await logoutBffAuthSession(current?.accessToken);
+            try {
+              if (useHost) await logoutBffAuthSession(current?.accessToken, signal);
+            } catch (revokeError) {
+              failure = revokeError;
             }
             // A fragment or legacy session still has the refresh token in the page.
             // The host never receives that token. Revoke it directly.
-            if (!useHost || current?.refreshToken) {
-              await backend.logout(current);
+            try {
+              if (!useHost || current?.refreshToken) await backend.logout(current, signal);
+            } catch (revokeError) {
+              failure ??= revokeError;
             }
-          } catch {
-            // Even if API sign-out fails, still clear the local session.
-          }
-          try {
-            await endAppBackendSessions();
-          } catch {
-            // App-server sign-out is best effort. The shell session still clears.
+            if (failure) throw failure;
+          } finally {
+            await appSignOut;
           }
         },
         clearLocal: () => {
@@ -765,9 +799,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           window.location.replace(url);
         },
         initiatedHere,
+        signOutIsCurrent: () => authEpochStill(epoch),
+        mayNavigate: () => signOutMayNavigate(epoch),
+        onRevokeError: (revokeError) => {
+          logger.warn('Sign-out request failed', { err: revokeError });
+        },
       });
 
-      if (!navigated && options?.returnTo && topLevel && typeof window !== 'undefined') {
+      if (
+        !navigated &&
+        options?.returnTo &&
+        topLevel &&
+        typeof window !== 'undefined' &&
+        signOutMayNavigate(epoch)
+      ) {
         const local = resolveLogoutReturnTo({
           origin: window.location.origin,
           pathname: window.location.pathname,

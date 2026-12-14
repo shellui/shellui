@@ -9,7 +9,7 @@ description: '@shellui/core is the React shell runtime the CLI serves. Import co
 ## Install
 
 ```bash
-npm install @shellui/core@0.10.2
+npm install @shellui/core@0.10.3
 ```
 
 Peer dependencies: React 18 or 19. The package also depends on `@shellui/sdk`.
@@ -69,7 +69,7 @@ function AccountSummary() {
 }
 ```
 
-`isLoading` is `true` only during the first session restore after a page load, never during background token refreshes. Account actions are `updateProfile` and `deleteAccount`, gated by `supportsProfileUpdate` and `supportsAccountDeletion` - see [Account management](/features/authentication#account-management).
+`isLoading` is `true` only during the first session restore after a page load, never during background token refreshes. `logout()` clears the local session and returns without waiting for identity. The revoke request continues in the background. A session stored while it is still open is kept. Account actions are `updateProfile` and `deleteAccount`, gated by `supportsProfileUpdate` and `supportsAccountDeletion` - see [Account management](/features/authentication#account-management).
 
 `AuthUser` includes `id`, `email`, `name`, `profilePicture`, `isStaff`, `isCompanyOwner`, `authProvider`, and `groups`. Session tokens stay on `AuthSession`. Iframe apps should read the signed-in profile from SDK settings instead of importing core.
 

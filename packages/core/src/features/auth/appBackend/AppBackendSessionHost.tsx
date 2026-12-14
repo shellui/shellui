@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useConfig } from '../../config/useConfig';
 import { useAuth } from '../hooks/useAuth';
+import { createSignOutTimeoutSignal } from '../utils/signOutRequest';
 import {
   endAppBackendSessions,
   ensureConfiguredAppBackends,
+  hasAppBackendSessions,
   resetAppBackendSilentAttempts,
 } from './appBackendSessions';
 import { listDistinctAppBackends } from './identity';
@@ -36,8 +38,13 @@ export function AppBackendSessionHost() {
     if (isSilentAuthCallbackFrame()) return;
     if (isLoading) return;
     if (!signedIn) {
-      void endAppBackendSessions();
       signedInUserRef.current = null;
+      if (!hasAppBackendSessions()) {
+        void endAppBackendSessions();
+        return;
+      }
+      const timeout = createSignOutTimeoutSignal();
+      void endAppBackendSessions(timeout.signal).finally(timeout.cancel);
       return;
     }
     if (signedInUserRef.current !== userId) {

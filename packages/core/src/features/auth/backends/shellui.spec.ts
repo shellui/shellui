@@ -362,13 +362,14 @@ describe('shellui identity browser logout', () => {
     vi.unstubAllGlobals();
   });
 
-  test('revokes with bearer before navigating to the encoded logout URL', async () => {
+  test('clears local state, then revokes with bearer, then opens the encoded logout URL', async () => {
     const order: string[] = [];
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       order.push(`${init?.method ?? 'GET'} ${url}`);
       if (url.includes('/api/v1/logout')) {
         expect(init?.credentials).toBeUndefined();
+        expect(init?.keepalive).toBe(true);
         expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer access-1');
         expect(JSON.parse(String(init?.body))).toEqual({ refresh_token: 'refresh-1' });
         return new Response(null, { status: 204 });
@@ -398,8 +399,8 @@ describe('shellui identity browser logout', () => {
 
     expect(didNavigate).toBe(true);
     expect(order).toEqual([
-      'POST https://auth.example.com/api/v1/logout',
       'clear',
+      'POST https://auth.example.com/api/v1/logout',
       'GET https://auth.example.com/api/v1/settings?company_id=7',
       'navigate',
     ]);

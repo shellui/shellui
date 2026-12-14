@@ -9,7 +9,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadConfig } from '../src/utils/config.js';
-import { handleAuthBffRequest, isBffHostEnabled } from '../src/utils/auth-bff-plugin.js';
+import {
+  closeThenFlushRevokes,
+  flushAuthBffLogoutRevocations,
+  handleAuthBffRequest,
+  isBffHostEnabled,
+} from '../src/utils/auth-bff-plugin.js';
 import { resolveShellCspHeaders } from '../src/utils/csp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -141,9 +146,14 @@ server.listen(port, () => {
   console.log('Press Ctrl+C to stop the server');
 });
 
+const finish = closeThenFlushRevokes(server, {
+  flush: () => flushAuthBffLogoutRevocations(),
+  exit: () => process.exit(0),
+});
+
 function shutdown() {
   console.log('\nServer stopped.');
-  server.close(() => process.exit(0));
+  finish();
 }
 
 process.on('SIGINT', shutdown);

@@ -1,10 +1,14 @@
 import http from 'http';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   assertShellPost,
   buildRefreshCookie,
   devBffCookieSecure,
+  closeThenFlushRevokes,
+  createShutdownSignal,
   dispatchAuthBff,
+  flushAuthBffLogoutRevocations,
+  LOGOUT_REVOKE_FLUSH_MS,
   isBffHostEnabled,
   originOfRedirectTo,
   publicSessionPayload,
@@ -120,7 +124,7 @@ async function withIdentity(onRequest) {
       authorization: req.headers.authorization ?? null,
       body,
     });
-    const result = onRequest(requests.at(-1));
+    const result = await onRequest(requests.at(-1));
     res.statusCode = result.status ?? 200;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(result.body ?? {}));
@@ -481,6 +485,7 @@ describe('dispatchAuthBff refresh and logout', () => {
         shelluiConfig: shellConfig(identity.url),
         secure: true,
       });
+      await flushAuthBffLogoutRevocations();
       expect(identity.requests).toHaveLength(1);
       expect(identity.requests[0].url).toBe('/api/v1/logout');
       expect(identity.requests[0].origin).toBeNull();
@@ -494,6 +499,151 @@ describe('dispatchAuthBff refresh and logout', () => {
     } finally {
       await identity.close();
     }
+  });
+
+  test('logout returns the cookie clear before identity answers', async () => {
+    delete process.env.SHELLUI_BFF_BACKEND_URL;
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const identity = await withIdentity(async () => {
+      await gate;
+      return { status: 200, body: { success: true } };
+    });
+    try {
+      const resultPromise = dispatchAuthBff({
+        method: 'POST',
+        pathname: '/logout',
+        headers: shellPostHeaders({
+          authorization: 'Bearer access-1',
+          cookie: 'shellui_refresh=refresh-secret',
+        }),
+        body: {},
+        shelluiConfig: shellConfig(identity.url),
+        secure: true,
+      });
+      const raced = await Promise.race([
+        resultPromise.then((result) => ({ kind: 'done', result })),
+        new Promise((resolve) => {
+          setTimeout(() => resolve({ kind: 'slow' }), 200);
+        }),
+      ]);
+      expect(raced.kind).toBe('done');
+      if (raced.kind !== 'done') return;
+      expect(raced.result.status).toBe(204);
+      expect(raced.result.headers['Set-Cookie']).toContain('Max-Age=0');
+      expect(raced.result.headers['Set-Cookie']).not.toContain('refresh-secret');
+      release();
+      await flushAuthBffLogoutRevocations();
+      expect(identity.requests).toHaveLength(1);
+      expect(identity.requests[0].body).toEqual({ refresh_token: 'refresh-secret' });
+    } finally {
+      release();
+      await flushAuthBffLogoutRevocations();
+      await identity.close();
+    }
+  });
+
+  test('logout logs a failed identity revoke without the refresh token', async () => {
+    delete process.env.SHELLUI_BFF_BACKEND_URL;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const identity = await withIdentity(() => ({ status: 500, body: { error: 'down' } }));
+    try {
+      const result = await dispatchAuthBff({
+        method: 'POST',
+        pathname: '/logout',
+        headers: shellPostHeaders({
+          authorization: 'Bearer access-1',
+          cookie: 'shellui_refresh=refresh-secret',
+        }),
+        body: {},
+        shelluiConfig: shellConfig(identity.url),
+        secure: true,
+      });
+      expect(result.status).toBe(204);
+      await flushAuthBffLogoutRevocations();
+      const logged = errorSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(logged).toContain('[shellui-auth-bff] logout revoke failed');
+      expect(logged).toContain('500');
+      expect(logged).not.toContain('refresh-secret');
+    } finally {
+      errorSpy.mockRestore();
+      await identity.close();
+    }
+  });
+
+  test('flush stops waiting for a revoke after 5 seconds', async () => {
+    delete process.env.SHELLUI_BFF_BACKEND_URL;
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const identity = await withIdentity(async () => {
+      await gate;
+      return { status: 200, body: { success: true } };
+    });
+    try {
+      const result = await dispatchAuthBff({
+        method: 'POST',
+        pathname: '/logout',
+        headers: shellPostHeaders({
+          authorization: 'Bearer access-1',
+          cookie: 'shellui_refresh=refresh-secret',
+        }),
+        body: {},
+        shelluiConfig: shellConfig(identity.url),
+        secure: true,
+      });
+      expect(result.status).toBe(204);
+      vi.useFakeTimers();
+      let settled = false;
+      const pending = flushAuthBffLogoutRevocations().then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(LOGOUT_REVOKE_FLUSH_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      release();
+      await identity.close();
+    }
+  });
+
+  test('a second shutdown signal exits immediately', () => {
+    const exits = [];
+    const onSignal = createShutdownSignal((code) => exits.push(code));
+    expect(onSignal(0)).toBe(false);
+    expect(exits).toEqual([]);
+    expect(onSignal(0)).toBe(true);
+    expect(exits).toEqual([0]);
+  });
+
+  test('the preview server closes before it flushes revokes', async () => {
+    const order = [];
+    const server = {
+      close(callback) {
+        order.push('close');
+        callback();
+      },
+    };
+    const shutdown = closeThenFlushRevokes(server, {
+      flush: async () => {
+        order.push('flush');
+      },
+      exit: () => {
+        order.push('exit');
+      },
+    });
+    shutdown();
+    await vi.waitFor(() => {
+      expect(order).toEqual(['close', 'flush', 'exit']);
+    });
+    shutdown();
+    expect(order).toEqual(['close', 'flush', 'exit', 'exit']);
   });
 
   test('clears the cookie when identity rejects the refresh token', async () => {
