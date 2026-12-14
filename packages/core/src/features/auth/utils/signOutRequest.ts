@@ -35,28 +35,29 @@ export function currentSignOutSignal(): AbortSignal | undefined {
   return active?.signal;
 }
 
-function trackSignOut(controller: AbortController): void {
+function trackSignOut(controller: AbortController): () => void {
   inflight.add(controller);
   const timer = setTimeout(() => controller.abort(), SIGN_OUT_TIMEOUT_MS);
-  controller.signal.addEventListener(
-    'abort',
-    () => {
-      clearTimeout(timer);
-      inflight.delete(controller);
-      if (active === controller) active = null;
-    },
-    { once: true },
-  );
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    inflight.delete(controller);
+    if (active === controller) active = null;
+  };
+  controller.signal.addEventListener('abort', finish, { once: true });
+  return finish;
 }
 
 /**
  * Abort signal for a revoke that is not the page sign-out.
  * Same 15s bound as `beginSignOut`, without replacing that sign-out's signal.
+ * `cancel` clears the timer without aborting, for when the revoke has settled.
  */
-export function createSignOutTimeoutSignal(): AbortSignal {
+export function createSignOutTimeoutSignal(): { signal: AbortSignal; cancel: () => void } {
   const controller = new AbortController();
-  trackSignOut(controller);
-  return controller.signal;
+  return { signal: controller.signal, cancel: trackSignOut(controller) };
 }
 
 /** Mark this sign-out as the current epoch and arm a timeout for its revoke. */
