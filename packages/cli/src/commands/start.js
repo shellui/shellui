@@ -19,7 +19,11 @@ import {
 } from '../utils/index.js';
 import { serviceWorkerDevPlugin } from '../utils/service-worker-plugin.js';
 import { sentryTunnelPlugin } from '../utils/sentry-tunnel-plugin.js';
-import { authBffPlugin, flushAuthBffLogoutRevocations } from '../utils/auth-bff-plugin.js';
+import {
+  authBffPlugin,
+  createShutdownSignal,
+  flushAuthBffLogoutRevocations,
+} from '../utils/auth-bff-plugin.js';
 import { shellCspPlugin } from '../utils/shell-csp-plugin.js';
 import { applyDesktopDevLinkScheme, desktopDevLinkPlugin } from '../utils/desktop-dev-link.js';
 import { initCommand } from './init.js';
@@ -37,6 +41,7 @@ let companion = null;
 /** @type {(() => void) | null} */
 let stopFollow = null;
 let shuttingDown = false;
+const forceShutdownExit = createShutdownSignal((code) => process.exit(code ?? 0));
 let signalHandlersInstalled = false;
 
 /**
@@ -139,7 +144,7 @@ function closeConfigWatchers() {
  * @param {number} [code]
  */
 async function shutdown(code = 0) {
-  if (shuttingDown) return;
+  if (forceShutdownExit(code)) return;
   shuttingDown = true;
 
   if (restartTimeout) {

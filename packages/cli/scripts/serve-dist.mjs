@@ -10,6 +10,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadConfig } from '../src/utils/config.js';
 import {
+  closeThenFlushRevokes,
   flushAuthBffLogoutRevocations,
   handleAuthBffRequest,
   isBffHostEnabled,
@@ -145,15 +146,14 @@ server.listen(port, () => {
   console.log('Press Ctrl+C to stop the server');
 });
 
+const finish = closeThenFlushRevokes(server, {
+  flush: () => flushAuthBffLogoutRevocations(),
+  exit: () => process.exit(0),
+});
+
 function shutdown() {
   console.log('\nServer stopped.');
-  void flushAuthBffLogoutRevocations()
-    .catch(() => {
-      // A failed revoke was already logged.
-    })
-    .finally(() => {
-      server.close(() => process.exit(0));
-    });
+  finish();
 }
 
 process.on('SIGINT', shutdown);

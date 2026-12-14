@@ -4,8 +4,11 @@ import {
   assertShellPost,
   buildRefreshCookie,
   devBffCookieSecure,
+  closeThenFlushRevokes,
+  createShutdownSignal,
   dispatchAuthBff,
   flushAuthBffLogoutRevocations,
+  LOGOUT_REVOKE_FLUSH_MS,
   isBffHostEnabled,
   originOfRedirectTo,
   publicSessionPayload,
@@ -568,6 +571,79 @@ describe('dispatchAuthBff refresh and logout', () => {
       errorSpy.mockRestore();
       await identity.close();
     }
+  });
+
+  test('flush stops waiting for a revoke after 5 seconds', async () => {
+    delete process.env.SHELLUI_BFF_BACKEND_URL;
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const identity = await withIdentity(async () => {
+      await gate;
+      return { status: 200, body: { success: true } };
+    });
+    try {
+      const result = await dispatchAuthBff({
+        method: 'POST',
+        pathname: '/logout',
+        headers: shellPostHeaders({
+          authorization: 'Bearer access-1',
+          cookie: 'shellui_refresh=refresh-secret',
+        }),
+        body: {},
+        shelluiConfig: shellConfig(identity.url),
+        secure: true,
+      });
+      expect(result.status).toBe(204);
+      vi.useFakeTimers();
+      let settled = false;
+      const pending = flushAuthBffLogoutRevocations().then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(LOGOUT_REVOKE_FLUSH_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      release();
+      await identity.close();
+    }
+  });
+
+  test('a second shutdown signal exits immediately', () => {
+    const exits = [];
+    const onSignal = createShutdownSignal((code) => exits.push(code));
+    expect(onSignal(0)).toBe(false);
+    expect(exits).toEqual([]);
+    expect(onSignal(0)).toBe(true);
+    expect(exits).toEqual([0]);
+  });
+
+  test('the preview server closes before it flushes revokes', async () => {
+    const order = [];
+    const server = {
+      close(callback) {
+        order.push('close');
+        callback();
+      },
+    };
+    const shutdown = closeThenFlushRevokes(server, {
+      flush: async () => {
+        order.push('flush');
+      },
+      exit: () => {
+        order.push('exit');
+      },
+    });
+    shutdown();
+    await vi.waitFor(() => {
+      expect(order).toEqual(['close', 'flush', 'exit']);
+    });
+    shutdown();
+    expect(order).toEqual(['close', 'flush', 'exit', 'exit']);
   });
 
   test('clears the cookie when identity rejects the refresh token', async () => {

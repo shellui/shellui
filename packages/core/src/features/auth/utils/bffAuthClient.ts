@@ -218,7 +218,10 @@ export const refreshBffAuthSession = async (
  * Ask the host to clear the refresh cookie. The page does not wait on identity.
  * The host returns the cookie clear and revokes the captured refresh token after.
  */
-export const logoutBffAuthSession = async (accessToken: string | null | undefined) => {
+export const logoutBffAuthSession = async (
+  accessToken: string | null | undefined,
+  signal?: AbortSignal,
+) => {
   await signOutFetch(BFF_LOGOUT_PATH, {
     method: 'POST',
     credentials: 'include',
@@ -227,5 +230,6 @@ export const logoutBffAuthSession = async (accessToken: string | null | undefine
       'Content-Type': 'application/json',
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
+    signal,
   });
 };

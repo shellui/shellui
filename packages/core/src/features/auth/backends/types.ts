@@ -34,7 +34,7 @@ export interface AuthBackend {
     oauthClientId?: number,
   ) => void | Promise<void>;
   startWeb3Ethereum: () => Promise<AuthSession | null>;
-  logout: (session: AuthSession | null) => Promise<void>;
+  logout: (session: AuthSession | null, signal?: AbortSignal) => Promise<void>;
   /**
    * Absolute identity browser logout URL for `returnTo`, or null when this
    * backend has no `logout_url`. Does not navigate and does not revoke tokens.

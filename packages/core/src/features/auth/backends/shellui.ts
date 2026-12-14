@@ -216,7 +216,7 @@ export const createShellUIAuthBackend = ({
     startWeb3Ethereum: async () => {
       throw new Error('Ethereum wallet login is not supported by the shellui backend.');
     },
-    logout: async (session) => {
+    logout: async (session, signal) => {
       if (!backendUrl || !session?.accessToken) {
         return;
       }
@@ -231,6 +231,7 @@ export const createShellUIAuthBackend = ({
         body: JSON.stringify({
           ...(session.refreshToken ? { refresh_token: session.refreshToken } : {}),
         }),
+        signal,
       });
     },
     resolveIdentityBrowserLogoutUrl: async (returnTo) => {

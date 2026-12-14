@@ -87,7 +87,9 @@ export async function signOutFetch(
   input: RequestInfo | URL,
   init: RequestInit = {},
 ): Promise<void> {
-  const signal = init.signal ?? active?.signal;
+  // Callers pass the signal captured at `beginSignOut`. Reading `active` here
+  // would pick up a later sign-out's timer if this fetch has not started yet.
+  const signal = init.signal;
   const response = await fetch(input, {
     ...init,
     keepalive: true,

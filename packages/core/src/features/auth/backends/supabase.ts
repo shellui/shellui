@@ -163,7 +163,7 @@ export const createSupabaseAuthBackend = ({
       }
       return buildSessionFromSupabaseSession(session);
     },
-    logout: async (session) => {
+    logout: async (session, signal) => {
       if (!backendUrl || !publishableKey || !session?.accessToken) {
         return;
       }
@@ -177,6 +177,7 @@ export const createSupabaseAuthBackend = ({
           apikey: publishableKey,
           Authorization: `Bearer ${session.accessToken}`,
         },
+        signal,
       });
     },
     supportsAccountDeletion: false,

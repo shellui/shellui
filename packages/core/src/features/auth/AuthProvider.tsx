@@ -67,6 +67,7 @@ import {
   blockSignOutNavigation,
   commitSessionEpoch,
   currentAuthEpoch,
+  currentSignOutSignal,
   signOutMayNavigate,
 } from './utils/signOutRequest';
 import { registerFrameSessionRefresher } from './utils/frameSessionRefresher';
@@ -745,24 +746,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const initiatedHere = topLevel && !isLiveTauriRuntime();
       const current = sessionRef.current;
       const epoch = beginSignOut();
+      const signal = currentSignOutSignal();
 
       const navigated = await finishShellSignOut({
         revoke: async () => {
           // Clear app sessions before the first await so a fast re-login can
           // store new ones without this call wiping them.
-          const appSignOut = endAppBackendSessions();
+          const appSignOut = endAppBackendSessions(signal);
           let failure: unknown = null;
           try {
             const useHost = await refreshUsesHostCookie();
             try {
-              if (useHost) await logoutBffAuthSession(current?.accessToken);
+              if (useHost) await logoutBffAuthSession(current?.accessToken, signal);
             } catch (revokeError) {
               failure = revokeError;
             }
             // A fragment or legacy session still has the refresh token in the page.
             // The host never receives that token. Revoke it directly.
             try {
-              if (!useHost || current?.refreshToken) await backend.logout(current);
+              if (!useHost || current?.refreshToken) await backend.logout(current, signal);
             } catch (revokeError) {
               failure ??= revokeError;
             }
