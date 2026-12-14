@@ -7,7 +7,9 @@ import { SIGN_OUT_TIMEOUT_MS, resetSignOutStateForTests } from '../utils/signOut
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const endAppBackendSessions = vi.hoisted(() => vi.fn(async () => {}));
+const endAppBackendSessions = vi.hoisted(() =>
+  vi.fn<(signal?: AbortSignal) => Promise<void>>(async () => {}),
+);
 
 vi.mock('./appBackendSessions', () => ({
   endAppBackendSessions,
