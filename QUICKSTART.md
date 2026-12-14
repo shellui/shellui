@@ -55,20 +55,20 @@ pnpm run build
 ### Install CLI globally
 
 ```bash
-npm install -g @shellui/cli@0.10.2
+npm install -g @shellui/cli@0.10.3
 ```
 
 ### Install as dev dependency
 
 ```bash
-npm install --save-dev @shellui/cli@0.10.2
+npm install --save-dev @shellui/cli@0.10.3
 ```
 
 ### Install Core or SDK
 
 ```bash
-npm install @shellui/core@0.10.2
-npm install @shellui/sdk@0.10.2
+npm install @shellui/core@0.10.3
+npm install @shellui/sdk@0.10.3
 ```
 
 ## Project Structure

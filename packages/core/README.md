@@ -6,7 +6,7 @@ React runtime for Shellui, the open-source app shell: navigation, layouts, light
 npm install @shellui/core
 ```
 
-Shellui **0.10.2** is the current stable release: `npm install @shellui/core@0.10.2`.
+Shellui **0.10.3** is the current stable release: `npm install @shellui/core@0.10.3`.
 
 ```typescript
 import type { ShellUIConfig } from '@shellui/core';
