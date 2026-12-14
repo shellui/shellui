@@ -69,7 +69,7 @@ function AccountSummary() {
 }
 ```
 
-`isLoading` is `true` only during the first session restore after a page load, never during background token refreshes. Account actions are `updateProfile` and `deleteAccount`, gated by `supportsProfileUpdate` and `supportsAccountDeletion` - see [Account management](/features/authentication#account-management).
+`isLoading` is `true` only during the first session restore after a page load, never during background token refreshes. `logout()` clears the local session and returns without waiting for identity. The revoke request continues in the background. A session stored while it is still open is kept. Account actions are `updateProfile` and `deleteAccount`, gated by `supportsProfileUpdate` and `supportsAccountDeletion` - see [Account management](/features/authentication#account-management).
 
 `AuthUser` includes `id`, `email`, `name`, `profilePicture`, `isStaff`, `isCompanyOwner`, `authProvider`, and `groups`. Session tokens stay on `AuthSession`. Iframe apps should read the signed-in profile from SDK settings instead of importing core.
 

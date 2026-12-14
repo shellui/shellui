@@ -60,7 +60,7 @@ The page does not trust the flag alone. It sends one `GET /api/auth/session`. A 
 | `GET /api/auth/session`  | `{"ready":true}` when this host implements the routes. No cookie and no identity call.                     |
 | `POST /api/auth/session` | Exchange `auth_code`, `redirect_to`, and `code_verifier` with identity. Set the cookie. Return no refresh. |
 | `POST /api/auth/refresh` | Read the cookie, rotate it at identity, return a new access token and expiry.                              |
-| `POST /api/auth/logout`  | Revoke the session at identity using the cookie, then clear the cookie.                                    |
+| `POST /api/auth/logout`  | Clear the refresh cookie and return. Revoke that token at identity in the background.                      |
 
 `POST /api/auth/session` does not accept a refresh token from the page. The browser does not call `POST /api/v1/oauth/session` itself when these routes are in use.
 
@@ -78,9 +78,9 @@ Content-Type: application/json
 
 The JSON returned to the page is `access_token`, `expires_in` or `expires_at`, `token_type`, and `user` (`id`, `email`, `name` from the access token). There is no `refresh_token`. The access token stays in memory. The shell still refreshes it 90 seconds before `expiresAt`. A new tab restores from `shellui.auth.profile` plus `POST /api/auth/refresh`. If the cookie is missing, that refresh is 401, the profile is cleared, and the login page is shown. It is not retried.
 
-Logout from the page is `POST /api/auth/logout` with the access token as `Authorization`. The host adds the refresh token from the cookie when it calls `POST /api/v1/logout`, then clears the cookie. The page does not send a refresh token.
+The page clears its local session, then sends `POST /api/auth/logout` with the access token as `Authorization`. It does not wait for the response, and it does not send a refresh token. The host clears the cookie in that response and revokes the captured refresh token at `POST /api/v1/logout` afterward. A login that sets a new cookie after this response keeps that cookie.
 
-After the cookie is cleared, the tab that signed out still opens identity `logout_url` when `GET /api/v1/settings` includes it (`company_id` and `return_to`). That clears the identity browser session. Other tabs do not follow that navigation. See [Authentication](/features/authentication).
+After the cookie is cleared, the tab that signed out opens identity `logout_url` when `GET /api/v1/settings` includes it (`company_id` and `return_to`), without waiting for the identity revoke. `keepalive` keeps that request going across the navigation, which clears the identity browser session. Other tabs do not follow it. See [Authentication](/features/authentication).
 
 Cookie flags: `HttpOnly`, `SameSite=Lax`, `Path=/api/auth`, and `Secure` when the shell request is HTTPS (`X-Forwarded-Proto: https` or a TLS socket). `Max-Age` is the refresh token expiry identity returns (the refresh JWT `exp`, or `refresh_expires_in` / `refresh_expires_at` when present). When that expiry is missing, `Max-Age` is 7 days. `SHELLUI_BFF_SECURE_COOKIE=1` forces `Secure` on. `=0` forces it off. `http://localhost` omits `Secure` so the cookie is stored.
 
@@ -95,7 +95,7 @@ A production reverse proxy in front of a static shell can implement the same fou
 1. `GET /api/auth/session` returns `200` `Content-Type: application/json` and `{"ready":true}` with `Cache-Control: no-store`.
 2. `POST /api/auth/session` reads JSON `auth_code`, `redirect_to`, and `code_verifier`. It POSTs that JSON to `{identity}/api/v1/oauth/session` with `Origin` set to the origin of `redirect_to`, and with no cookie. On success, identity returns `access_token`, `refresh_token`, `token_type`, `expires_in`, and `expires_at`. The proxy sets the cookie from `refresh_token` and responds with the access token, expiry, and user only.
 3. `POST /api/auth/refresh` reads the cookie and POSTs `{ "refresh_token" }` to `{identity}/api/v1/token?grant_type=refresh_token`. `Origin` is not required. Identity rotates the refresh token. The proxy stores the new one in the cookie and returns the new access token and expiry.
-4. `POST /api/auth/logout` POSTs `{identity}/api/v1/logout` with `Authorization: Bearer <access>` and JSON `{ "refresh_token" }` from the cookie, then sends `Set-Cookie` with `Max-Age=0`.
+4. `POST /api/auth/logout` reads the refresh cookie and the `Authorization` access token. It responds `204` with `Set-Cookie` and `Max-Age=0`, then POSTs `{identity}/api/v1/logout` with that access token and JSON `{ "refresh_token" }` from the cookie. Send the cookie clear before identity answers. A later login that sets a new cookie keeps it.
 
 Reject a body that only contains `refresh_token`. Do not put `refresh_token` in any response body.
 

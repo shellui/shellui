@@ -136,7 +136,10 @@ export const buildIdentityBrowserLogoutUrl = (
 };
 
 export type ShellSignOutActions = {
-  /** `POST /api/v1/logout` with the Bearer token. Runs before local cleanup. */
+  /**
+   * `POST /api/v1/logout` or the host cookie route. Fired in the background.
+   * The caller must ignore the result when a newer session is already stored.
+   */
   revoke: () => Promise<void>;
   clearLocal: () => void;
   /** Null when settings have no `logout_url` (older identity). */
@@ -147,19 +150,32 @@ export type ShellSignOutActions = {
    * the top window. Those paths clear tokens and do not navigate.
    */
   initiatedHere: boolean;
+  /** False once a newer session exists. A late revoke failure is ignored. */
+  signOutIsCurrent?: () => boolean;
+  /** False once sign-in has started. Skips `logout_url` navigation. */
+  mayNavigate?: () => boolean;
+  onRevokeError?: (error: unknown) => void;
+};
+
+const reportRevokeError = (actions: ShellSignOutActions, error: unknown) => {
+  if (actions.signOutIsCurrent && !actions.signOutIsCurrent()) return;
+  actions.onRevokeError?.(error);
 };
 
 /**
- * Bearer revoke, then local tokens, then optional identity browser navigation.
- * Returns true when this call navigated.
+ * Local tokens first, then a background revoke, then optional identity
+ * browser navigation. Returns as soon as navigation is decided. Does not wait
+ * for the revoke request. Returns true when this call navigated.
  */
 export const finishShellSignOut = async (actions: ShellSignOutActions): Promise<boolean> => {
-  try {
-    await actions.revoke();
-  } catch {
-    // A failed revoke still ends the local session.
-  }
   actions.clearLocal();
+  try {
+    void Promise.resolve(actions.revoke()).catch((error: unknown) => {
+      reportRevokeError(actions, error);
+    });
+  } catch (error) {
+    reportRevokeError(actions, error);
+  }
   if (!actions.initiatedHere) return false;
 
   let url: string | null = null;
@@ -168,6 +184,7 @@ export const finishShellSignOut = async (actions: ShellSignOutActions): Promise<
   } catch {
     url = null;
   }
+  if (actions.mayNavigate && !actions.mayNavigate()) return false;
   if (!url) return false;
   actions.navigate(url);
   return true;

@@ -11,6 +11,7 @@ import { AuthRequestError } from '../utils/authRequestError';
 import { clearWebPkce, prepareWebPkce } from '../utils/webPkce';
 import { getShellUILoginCompanyId } from '../utils/clientLoginContext';
 import { buildIdentityBrowserLogoutUrl } from '../utils/identityBrowserLogout';
+import { signOutFetch } from '../utils/signOutRequest';
 import type { AuthSession, AuthSettings, UserPreferences } from '../types';
 import type { AuthBackend } from './types';
 
@@ -220,7 +221,7 @@ export const createShellUIAuthBackend = ({
         return;
       }
       const endpoint = new URL(`${backendUrl}/api/v1/logout`);
-      await fetch(endpoint.toString(), {
+      await signOutFetch(endpoint.toString(), {
         method: 'POST',
         headers: {
           Accept: 'application/json',

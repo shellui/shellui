@@ -362,6 +362,14 @@ export const identityHttp = {
   postJson: postIdentityJson,
 };
 
+/** In-flight identity revokes started by logout. The HTTP response does not wait on these. */
+const logoutRevocations = new Set();
+
+/** Resolves when every logout revoke started so far has settled. */
+export function flushAuthBffLogoutRevocations() {
+  return Promise.all([...logoutRevocations]);
+}
+
 function jsonHeaders() {
   return {
     'Content-Type': 'application/json',
@@ -612,17 +620,21 @@ export async function dispatchAuthBff({
   if (method === 'POST' && pathname === '/logout') {
     const refreshToken = getCookieValue(headerValue(headers, 'cookie'), cookieName);
     const authorization = headerValue(headers, 'authorization');
-    // Identity logout is the bearer access token plus the refresh token.
-    // The page supplies the access token. The refresh token comes from the cookie.
+    // Clear the cookie in this response. Revoke the refresh token captured
+    // above after the response, so a slow identity call cannot send a later
+    // Set-Cookie over a session the browser stored in between.
     if (backend.type === 'shellui' && authorization && refreshToken) {
-      try {
-        await identityHttp.postJson(`${backendUrl}/api/v1/logout`, {
+      const pending = identityHttp
+        .postJson(`${backendUrl}/api/v1/logout`, {
           headers: { Authorization: authorization },
           body: { refresh_token: refreshToken },
-        });
-      } catch {
-        // The cookie is cleared either way.
-      }
+        })
+        .then(
+          () => undefined,
+          () => undefined,
+        );
+      logoutRevocations.add(pending);
+      void pending.finally(() => logoutRevocations.delete(pending));
     }
     return {
       handled: true,

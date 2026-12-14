@@ -40,9 +40,12 @@ export interface AuthContextValue {
   syncUserPreferences: (preferences: UserPreferences) => Promise<void>;
   loadUserPreferences: () => Promise<UserPreferences | null>;
   /**
-   * Sign out. `returnTo` is a shell path or same-origin URL to open afterwards.
-   * When identity exposes `logout_url`, the browser is sent there and identity
-   * redirects to `returnTo`. Otherwise the shell opens `returnTo` itself.
+   * Sign out. Clears the local session before identity answers, then revokes
+   * the server session in the background. `returnTo` is a shell path or
+   * same-origin URL to open afterwards. When identity exposes `logout_url`,
+   * the browser is sent there and identity redirects to `returnTo`.
+   * Otherwise the shell opens `returnTo` itself. A session stored while the
+   * revoke request is still open is left in place.
    */
   logout: (options?: { returnTo?: string }) => Promise<void>;
   /** Whether the configured auth backend supports self-service account deletion. */

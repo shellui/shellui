@@ -2,6 +2,7 @@ import type { AuthSession } from '../types';
 import { AuthRequestError } from './authRequestError';
 import { persistAuthSession } from './authSessionPersistence';
 import { buildSessionFromTokenPayload } from './buildSessionFromTokenPayload';
+import { signOutFetch } from './signOutRequest';
 
 const BFF_SESSION_PATH = '/api/auth/session';
 const BFF_REFRESH_PATH = '/api/auth/refresh';
@@ -213,9 +214,12 @@ export const refreshBffAuthSession = async (
   return sessionFromHostPayload(payload, current, nowSeconds);
 };
 
-/** Clear the host cookie. Identity revocation happens on the host, from the cookie. */
+/**
+ * Ask the host to clear the refresh cookie. The page does not wait on identity.
+ * The host returns the cookie clear and revokes the captured refresh token after.
+ */
 export const logoutBffAuthSession = async (accessToken: string | null | undefined) => {
-  await fetch(BFF_LOGOUT_PATH, {
+  await signOutFetch(BFF_LOGOUT_PATH, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -223,7 +227,5 @@ export const logoutBffAuthSession = async (accessToken: string | null | undefine
       'Content-Type': 'application/json',
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
-  }).catch(() => {
-    // Local session is cleared either way.
   });
 };
