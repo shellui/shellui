@@ -22,7 +22,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### 🐛 Bug Fixes
 
-- Ending embedded-app sessions when the shell is already signed out aborts each revoke after 15s, the same bound as sign-out.
+- Ending embedded-app sessions when the shell is already signed out aborts each revoke after 15s, the same bound as sign-out. No timer is started when there is no app session to revoke, and the timer is cleared when the revoke settles.
 
 - Stopping the dev server or `serve:dist` waits at most 5s for a logout revoke that is already in flight. A second Ctrl+C exits at once. The preview server stops accepting connections before that wait, so a logout already on the socket is still revoked.
 

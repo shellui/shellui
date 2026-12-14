@@ -125,6 +125,10 @@ export function getAppBackendSession(key: string): AuthSession | null {
   return memory.get(key)?.session ?? null;
 }
 
+export function hasAppBackendSessions(): boolean {
+  return memory.size > 0;
+}
+
 function notify(): void {
   for (const listener of listeners) listener();
 }

@@ -10,9 +10,11 @@ import { SIGN_OUT_TIMEOUT_MS, resetSignOutStateForTests } from '../utils/signOut
 const endAppBackendSessions = vi.hoisted(() =>
   vi.fn<(signal?: AbortSignal) => Promise<void>>(async () => {}),
 );
+const hasAppBackendSessions = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock('./appBackendSessions', () => ({
   endAppBackendSessions,
+  hasAppBackendSessions,
   ensureConfiguredAppBackends: vi.fn(async () => {}),
   resetAppBackendSilentAttempts: vi.fn(),
 }));
@@ -31,7 +33,10 @@ let root: Root;
 describe('AppBackendSessionHost signed-out revoke', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    endAppBackendSessions.mockClear();
+    endAppBackendSessions.mockReset();
+    endAppBackendSessions.mockImplementation(async () => {});
+    hasAppBackendSessions.mockReset();
+    hasAppBackendSessions.mockReturnValue(false);
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -44,20 +49,50 @@ describe('AppBackendSessionHost signed-out revoke', () => {
     vi.useRealTimers();
   });
 
-  it('passes a revoke signal that aborts after 15s', () => {
+  it('does not arm a revoke timer when there is no app session', () => {
     act(() => {
       root.render(<AppBackendSessionHost />);
     });
-    const signal = endAppBackendSessions.mock.calls[0]?.[0] as AbortSignal | undefined;
+    expect(endAppBackendSessions).toHaveBeenCalledTimes(1);
+    expect(endAppBackendSessions.mock.calls[0]?.[0]).toBeUndefined();
+  });
+
+  it('aborts a hanging revoke after 15s and clears the timer when it settles', async () => {
+    hasAppBackendSessions.mockReturnValue(true);
+    let release: () => void = () => {};
+    endAppBackendSessions.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    act(() => {
+      root.render(<AppBackendSessionHost />);
+    });
+    const signal = endAppBackendSessions.mock.calls[0]?.[0];
     expect(signal).toBeInstanceOf(AbortSignal);
     expect(signal?.aborted).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(SIGN_OUT_TIMEOUT_MS - 1);
-    });
-    expect(signal?.aborted).toBe(false);
-    act(() => {
-      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(SIGN_OUT_TIMEOUT_MS);
     });
     expect(signal?.aborted).toBe(true);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    release();
+    endAppBackendSessions.mockImplementation(async () => {});
+    act(() => {
+      root.render(<AppBackendSessionHost />);
+    });
+    const settled =
+      endAppBackendSessions.mock.calls[endAppBackendSessions.mock.calls.length - 1]?.[0];
+    expect(settled).toBeInstanceOf(AbortSignal);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(SIGN_OUT_TIMEOUT_MS);
+    });
+    expect(settled?.aborted).toBe(false);
   });
 });

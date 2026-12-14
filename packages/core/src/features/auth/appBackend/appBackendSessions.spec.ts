@@ -198,6 +198,46 @@ describe('app backend sessions', () => {
     expect(dumped).not.toContain(APP_BACKEND_REFRESH_PREFIX);
   });
 
+  it('keeps a new app session signed in while the wiped revoke is still open', async () => {
+    const directory = identityFor('https://id.directory.example', 4);
+    const verifier = 'verifier-value-verifier-value-verifier-value';
+    signIn.mockResolvedValue({
+      ok: true,
+      authCode: 'code-old',
+      redirectTo: 'https://shell.example/login/callback?shellui_silent=1',
+      codeVerifier: verifier,
+    });
+    exchangeOAuthSessionCode.mockResolvedValue(session(FOREIGN_TOKEN, 'refresh-old'));
+    await ensureAppBackendSession(directory, { allowSilent: true });
+
+    let release = () => {};
+    logout.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const wiping = endAppBackendSessions();
+    expect(getAppBackendSession(directory.key)).toBeNull();
+
+    exchangeOAuthSessionCode.mockResolvedValue(session('access-new', 'refresh-new'));
+    signIn.mockResolvedValue({
+      ok: true,
+      authCode: 'code-new',
+      redirectTo: 'https://shell.example/login/callback?shellui_silent=1',
+      codeVerifier: verifier,
+    });
+    await ensureAppBackendSession(directory, { allowSilent: true });
+
+    release();
+    await wiping;
+    logout.mockImplementation(async () => {});
+    expect(getAppBackendSession(directory.key)?.accessToken).toBe('access-new');
+    expect(
+      sessionStorage.getItem(`${APP_BACKEND_REFRESH_PREFIX}${encodeURIComponent(directory.key)}`),
+    ).toBe('refresh-new');
+  });
+
   describe('token exchange for upstream identity servers', () => {
     const exchange = vi.fn();
     const jwt = (sub: string, jti: string) =>
