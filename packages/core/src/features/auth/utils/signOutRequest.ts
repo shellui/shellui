@@ -49,6 +49,16 @@ function trackSignOut(controller: AbortController): void {
   );
 }
 
+/**
+ * Abort signal for a revoke that is not the page sign-out.
+ * Same 15s bound as `beginSignOut`, without replacing that sign-out's signal.
+ */
+export function createSignOutTimeoutSignal(): AbortSignal {
+  const controller = new AbortController();
+  trackSignOut(controller);
+  return controller.signal;
+}
+
 /** Mark this sign-out as the current epoch and arm a timeout for its revoke. */
 export function beginSignOut(): number {
   navigationBlocked = false;
