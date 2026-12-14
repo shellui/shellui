@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useConfig } from '../../config/useConfig';
 import { useAuth } from '../hooks/useAuth';
+import { createSignOutTimeoutSignal } from '../utils/signOutRequest';
 import {
   endAppBackendSessions,
   ensureConfiguredAppBackends,
@@ -36,7 +37,7 @@ export function AppBackendSessionHost() {
     if (isSilentAuthCallbackFrame()) return;
     if (isLoading) return;
     if (!signedIn) {
-      void endAppBackendSessions();
+      void endAppBackendSessions(createSignOutTimeoutSignal());
       signedInUserRef.current = null;
       return;
     }

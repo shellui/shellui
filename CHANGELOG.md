@@ -22,6 +22,8 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### 🐛 Bug Fixes
 
+- Ending embedded-app sessions when the shell is already signed out aborts each revoke after 15s, the same bound as sign-out.
+
 - Stopping the dev server or `serve:dist` waits at most 5s for a logout revoke that is already in flight. A second Ctrl+C exits at once. The preview server stops accepting connections before that wait, so a logout already on the socket is still revoked.
 
 - Sign-out clears the local session, stored tokens, and embedded-app settings before identity answers. `POST /api/v1/logout` (and `POST /api/auth/logout` when the host holds the refresh cookie) runs in the background with `keepalive` and a 15s timeout. The host clears that cookie in the logout response and revokes the captured refresh token afterward, so a slow identity call cannot overwrite a newer cookie. A sign-in that stores a new session while the revoke is still open keeps that session, and does not cancel the revoke.
