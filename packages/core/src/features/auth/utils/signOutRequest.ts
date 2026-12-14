@@ -21,6 +21,16 @@ export function authEpochStill(epochAtStart: number): boolean {
   return epoch === epochAtStart;
 }
 
+/**
+ * Run `apply` only when this sign-out is still the latest epoch.
+ * Returns false when a newer session is stored, and does not call `apply`.
+ */
+export function applyIfSignOutCurrent(epochAtSignOut: number, apply: () => void): boolean {
+  if (!authEpochStill(epochAtSignOut)) return false;
+  apply();
+  return true;
+}
+
 export function currentSignOutSignal(): AbortSignal | undefined {
   return active?.signal;
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   SIGN_OUT_TIMEOUT_MS,
+  applyIfSignOutCurrent,
   authEpochStill,
   beginSignOut,
   blockSignOutNavigation,
@@ -33,12 +34,18 @@ describe('sign-out epoch', () => {
       headers: { Authorization: 'Bearer old-access' },
     });
     const signal = currentSignOutSignal();
+    let stored = 'new-access-token';
     commitSessionEpoch();
-    expect(authEpochStill(epoch)).toBe(false);
+    const applied = applyIfSignOutCurrent(epoch, () => {
+      stored = '';
+    });
+    expect(applied).toBe(false);
+    expect(stored).toBe('new-access-token');
     expect(signal?.aborted).toBe(false);
     expect(signOutMayNavigate(epoch)).toBe(false);
     finish(new Response(null, { status: 204 }));
     await pending;
+    expect(stored).toBe('new-access-token');
   });
 
   test('a second sign-out does not abort the first revoke', () => {

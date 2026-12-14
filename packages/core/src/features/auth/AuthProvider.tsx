@@ -61,6 +61,7 @@ import type { DeleteAccountResultStatus, UpdateProfileResult } from './shellAcco
 import { accessTokenRefreshDue } from './utils/accessTokenRefreshDue';
 import { finishShellSignOut, resolveLogoutReturnTo } from './utils/identityBrowserLogout';
 import {
+  applyIfSignOutCurrent,
   authEpochStill,
   beginSignOut,
   blockSignOutNavigation,
@@ -199,29 +200,36 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       try {
         const next = await refreshAuthSession(current, now);
         // Sign-out or a new login happened while this refresh was open.
-        if (!authEpochStill(epochAtStart)) return sessionRef.current?.accessToken ?? null;
-        if (!next) return sessionRef.current?.accessToken ?? null;
-        if (next.refreshToken) {
-          persistAuthSession(next);
-        } else {
-          rememberHostCookieSession(next);
-        }
-        sessionRef.current = next;
-        setSession(next);
-        return next.accessToken;
+        let storedToken: string | null = null;
+        const kept = applyIfSignOutCurrent(epochAtStart, () => {
+          if (!next) return;
+          if (next.refreshToken) {
+            persistAuthSession(next);
+          } else {
+            rememberHostCookieSession(next);
+          }
+          sessionRef.current = next;
+          setSession(next);
+          storedToken = next.accessToken;
+        });
+        if (!kept || !storedToken) return sessionRef.current?.accessToken ?? null;
+        return storedToken;
       } catch (err) {
         logger.error('Token refresh failed', { err });
-        if (!authEpochStill(epochAtStart)) return sessionRef.current?.accessToken ?? null;
-        const message = err instanceof Error ? err.message : '';
-        if (/\b401\b/.test(message)) {
-          // Refresh failed in this tab (including after another tab cleared the
-          // shared BFF cookie). Drop the local session only. The identity
-          // browser logout navigation belongs to the tab that called logout().
-          clearStoredAuthSession();
-          sessionRef.current = null;
-          setSession(null);
-          return null;
-        }
+        let dropped = false;
+        const kept = applyIfSignOutCurrent(epochAtStart, () => {
+          const message = err instanceof Error ? err.message : '';
+          if (/\b401\b/.test(message)) {
+            // Refresh failed in this tab (including after another tab cleared the
+            // shared BFF cookie). Drop the local session only. The identity
+            // browser logout navigation belongs to the tab that called logout().
+            clearStoredAuthSession();
+            sessionRef.current = null;
+            setSession(null);
+            dropped = true;
+          }
+        });
+        if (kept && dropped) return null;
         return sessionRef.current?.accessToken ?? null;
       } finally {
         if (refreshInFlightRef.current === flight.current) refreshInFlightRef.current = null;
@@ -697,12 +705,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           logger.error('Failed to refresh auth session after syncing preferences', { refreshErr });
         }
         if (gen !== preferencesSyncGenRef.current) return;
-        if (!authEpochStill(epochAtStart)) return;
-
-        if (!nextSession && sessionAtStart) {
-          nextSession = { ...sessionAtStart, userPreferences: preferences };
-        }
-        if (nextSession) {
+        applyIfSignOutCurrent(epochAtStart, () => {
+          if (!nextSession && sessionAtStart) {
+            nextSession = { ...sessionAtStart, userPreferences: preferences };
+          }
+          if (!nextSession) return;
           // Keep stored snapshot aligned with what we synced (JWT claims can lag the PUT).
           nextSession = { ...nextSession, userPreferences: preferences };
           if (typeof window !== 'undefined' && window.parent === window) {
@@ -713,7 +720,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             }
           }
           setSession(nextSession);
-        }
+        });
       } catch (err) {
         logger.error('Failed to sync user preferences to auth provider metadata', { err });
       }
