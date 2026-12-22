@@ -30,19 +30,32 @@ export function resolveAppTokenTarget(input: {
   frameRegistry: FrameRegistryLike;
   config?: ShellUIConfig;
 }): AppTokenTarget {
+  const frame = resolveOneHopEmbeddedFrame(input);
+  if (!frame) return refuse('not_allowed');
+  return resolveAppTokenGrant(frame.frameSrc, frame.origin, input.config);
+}
+
+/**
+ * A top-level registered frame whose message origin matches the URL the shell loaded.
+ * Nested frames, unknown senders, and a mismatched origin are refused.
+ */
+export function resolveOneHopEmbeddedFrame(input: {
+  from: readonly string[] | undefined;
+  eventOrigin: string;
+  frameRegistry: FrameRegistryLike;
+}): { frameSrc: string; origin: string } | null {
   const chain = (input.from ?? []).filter(Boolean);
-  if (chain.length !== 1) return refuse('not_allowed');
+  if (chain.length !== 1) return null;
   const frameSrc = resolveRegisteredFrameSrc(chain, input.frameRegistry);
-  if (!frameSrc) return refuse('not_allowed');
+  if (!frameSrc) return null;
   let origin: string;
   try {
     origin = new URL(frameSrc, globalThis.window?.location?.href).origin;
   } catch {
-    return refuse('not_allowed');
+    return null;
   }
-  if (origin === 'null' || input.eventOrigin !== origin) return refuse('not_allowed');
-
-  return resolveAppTokenGrant(frameSrc, origin, input.config);
+  if (origin === 'null' || input.eventOrigin !== origin) return null;
+  return { frameSrc, origin };
 }
 
 type MintedToken = { token: string; expiresAt: number; audience: string };

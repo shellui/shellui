@@ -174,6 +174,8 @@ export type FrameAuthPropagationOptions = {
   marketplaceApiUrl?: string | null;
   /** Random marker for this frame's origin and session, only for a frame with the app token grant. */
   sessionMarker?: string | null;
+  /** Opaque app-storage cache key, only for a frame with the `app-storage` grant. */
+  appStorageScope?: string | null;
 };
 
 function toPropagationOptions(delivery: FrameAuthDelivery): FrameAuthPropagationOptions {
@@ -239,15 +241,28 @@ export function frameAuthPropagationOptions(input: {
   const origin = frameOrigin(input.frameSrc, currentShellOrigin(input.shellOrigin));
   const grantedOrigin =
     origin && resolveAppTokenGrant(input.frameSrc, origin, input.config).ok ? origin : null;
+  const storageGranted =
+    Boolean(installed?.capabilities.includes('app-storage') && installed.appId) && Boolean(origin);
   const markerFor = (backend: FrameAppBackend): string | null => {
-    if (!grantedOrigin || backend.kind === 'withhold') return null;
+    if ((!grantedOrigin && !storageGranted) || backend.kind === 'withhold') return null;
     const token =
       backend.kind === 'shell'
         ? input.shellAccessToken
         : (input.getAppSession(backend.identity.key)?.accessToken ?? null);
     // Two frames on one origin with different identity backends keep separate markers.
     const source = backend.kind === 'foreign' ? backend.identity.key : 'shell';
-    return sessionMarker(token, grantedOrigin, source);
+    const markerOrigin = grantedOrigin ?? origin;
+    if (!markerOrigin) return null;
+    return sessionMarker(token, markerOrigin, source);
+  };
+  const storageScopeFor = (backend: FrameAppBackend): string | null => {
+    if (!storageGranted || !origin || backend.kind === 'withhold') return null;
+    const token =
+      backend.kind === 'shell'
+        ? input.shellAccessToken
+        : (input.getAppSession(backend.identity.key)?.accessToken ?? null);
+    const source = backend.kind === 'foreign' ? backend.identity.key : 'shell';
+    return sessionMarker(token, origin, `app-storage:${source}`);
   };
   if (installed || frameOriginHasThirdPartyInstall(input.frameSrc, input.shellOrigin)) {
     return {
@@ -256,6 +271,7 @@ export function frameAuthPropagationOptions(input: {
       thirdParty: { ai: Boolean(installed?.capabilities.includes('ai')) },
       includeMarketplace: false,
       sessionMarker: markerFor({ kind: 'shell' }),
+      appStorageScope: storageScopeFor({ kind: 'shell' }),
     };
   }
   return {

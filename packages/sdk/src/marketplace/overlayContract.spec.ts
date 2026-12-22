@@ -178,6 +178,12 @@ describe('navigation overlay contract (shared with identity-service)', () => {
     );
     expect(good.ok && good.app.appId).toBe('acme/notes');
     expect(good.ok && good.app.capabilities).toContain('app-token');
+    const stored = validateInstalledApp(
+      { ...base, appId: 'acme/notes', capabilities: ['theme', 'locale', 'app-storage'] },
+      context,
+      { strict: true },
+    );
+    expect(stored.ok && stored.app.capabilities).toContain('app-storage');
     const without = validateInstalledApp(base, context, { strict: true });
     expect(without.ok && 'appId' in without.app).toBe(false);
     for (const appId of ['Notes', 'a/b/c', '', 'a'.repeat(81), 7]) {
