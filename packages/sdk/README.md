@@ -8,7 +8,7 @@ JavaScript and TypeScript SDK for apps hosted in Shellui, the open-source app sh
 npm install @shellui/sdk
 ```
 
-Shellui **0.10.3** is the current stable release: `npm install @shellui/sdk@0.10.3`.
+Shellui **0.11.0** is the current stable release: `npm install @shellui/sdk@0.11.0`.
 
 ## Full SDK
 
