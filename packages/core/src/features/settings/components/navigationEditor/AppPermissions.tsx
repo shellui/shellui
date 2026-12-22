@@ -5,9 +5,9 @@ import { Switch } from '../../../../components/ui/switch';
 
 const TOGGLEABLE: AppCapability[] = ['ui', 'navigate', 'storage', 'ai'];
 
-/** `app-token` is offered only to an app with an app id. Without one it would do nothing. */
+/** `app-token` and `app-storage` need an app id. Without one they would do nothing. */
 function toggleable(app: InstalledAppRecordShape): AppCapability[] {
-  return app.appId ? [...TOGGLEABLE, 'app-token'] : TOGGLEABLE;
+  return app.appId ? [...TOGGLEABLE, 'app-token', 'app-storage'] : TOGGLEABLE;
 }
 
 interface AppPermissionsProps {

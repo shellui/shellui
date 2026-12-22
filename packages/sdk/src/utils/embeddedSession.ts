@@ -62,6 +62,7 @@ export function sessionIdentity(
         user?: { id?: string | null } | null;
         accessToken?: string | null;
         sessionMarker?: string | null;
+        appStorageScope?: string | null;
       }
     | null
     | undefined,
@@ -69,6 +70,7 @@ export function sessionIdentity(
   return [
     settings?.user?.id ?? '',
     settings?.sessionMarker ?? '',
+    settings?.appStorageScope ?? '',
     readJwtSessionKey(settings?.accessToken),
   ].join('|');
 }

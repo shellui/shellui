@@ -21,6 +21,7 @@ const CAPABILITY_ORDER: AppCapability[] = [
   'storage',
   'ai',
   'app-token',
+  'app-storage',
   'auth',
 ];
 

@@ -72,7 +72,7 @@ const AUTH_LAST_USED_LOGIN_STORAGE_KEY = 'shellui.auth.last_used_login';
 
 const stripSensitiveUserFields = (settings: Settings): Settings => {
   // A frame's session marker is made per frame when settings are pushed, never stored.
-  const { sessionMarker: _marker, ...rest } = settings;
+  const { sessionMarker: _marker, appStorageScope: _scope, ...rest } = settings;
   return {
     ...rest,
     accessToken: null,
@@ -225,7 +225,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             accessToken: null,
           };
           // A session marker is made per frame when settings are pushed, never read from storage.
-          const { sessionMarker: _stored, ...withoutMarker } = initialSettings;
+          const {
+            sessionMarker: _stored,
+            appStorageScope: _storedScope,
+            ...withoutMarker
+          } = initialSettings;
           initialSettings = withoutMarker;
           settingsRef.current = initialSettings;
           return initialSettings;

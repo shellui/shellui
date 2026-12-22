@@ -165,6 +165,8 @@ const buildForFrame = (
     marketplaceApiUrl?: string | null;
     /** Opaque session marker for this frame. Lets the SDK drop an app token of an old session. */
     sessionMarker?: string | null;
+    /** Opaque IndexedDB key for app storage. */
+    appStorageScope?: string | null;
   },
 ): Settings => {
   if (options?.thirdParty) {
@@ -290,5 +292,10 @@ export const buildSettingsForPropagation = (
 ): Settings => {
   const built = buildForFrame(...args);
   const marker = args[3]?.sessionMarker;
-  return marker ? { ...built, sessionMarker: marker } : built;
+  const scope = args[3]?.appStorageScope;
+  return {
+    ...built,
+    ...(marker ? { sessionMarker: marker } : {}),
+    ...(scope ? { appStorageScope: scope } : {}),
+  };
 };

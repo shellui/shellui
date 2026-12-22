@@ -42,6 +42,7 @@ Canonical docs live at [docs.shellui.com](https://docs.shellui.com). Try a runni
 - [AI native platform](/features/ai-native) - local stack, SaaS MCP, OAuth, token exchange, regional tools, and discovery on `tools/list`; you can build an MCP client or agent against these endpoints from any workspace that reaches localhost
 - [Administration](/features/administration) - staff admin iframe and custom sidebar links
 - [Storage](/features/storage) - storage-service quota and `shellui.storage`
+- [App storage](/features/app-storage) - `shellui.appStorage` JSON and files for an installed app
 - [Storage picker](/features/storage-picker) - `selectFolders` / `selectFiles`
 - [Application settings](/features/application-settings) - per-app panels in Settings
 - [Cookie consent](/features/cookie-consent) - cookie registry and feature gating

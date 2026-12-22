@@ -413,11 +413,19 @@ export interface Settings {
   /**
    * Random marker for the sign-in session and company behind this frame's app token. It is made
    * fresh on a new sign-in, a sign-out or a company switch, and stays the same when the session
-   * token is refreshed. It is sent only to a frame that holds the `app-token` grant (an installed
-   * app with the capability, or a config item with an `appId`), including one that gets no
-   * `accessToken`. It differs per origin and session source and means nothing outside the shell.
+   * token is refreshed. It is sent to a frame that holds the `app-token` grant (an installed
+   * app with the capability, or a config item with an `appId`) or the `app-storage` grant,
+   * including one that gets no `accessToken`. It differs per origin and session source and
+   * means nothing outside the shell.
    */
   sessionMarker?: string | null;
+  /**
+   * Opaque IndexedDB cache key for `shellui.appStorage`. Made per origin and session, never
+   * derived from the user or company id. Sent only to a frame that holds the `app-storage`
+   * grant. Changes on sign-in, sign-out and a company switch, and stays the same on a token
+   * refresh.
+   */
+  appStorageScope?: string | null;
   /**
    * Identity API base URL (no trailing slash) for this app.
    * The shell `backend.url` when `backend.type` is `shellui`, or the app's own
@@ -730,7 +738,10 @@ export type ShellUIMessageType =
   | 'SHELLUI_AI_RESPONSE'
   | 'SHELLUI_AI_STREAM'
   | 'SHELLUI_APP_TOKEN_REQUEST'
-  | 'SHELLUI_APP_TOKEN';
+  | 'SHELLUI_APP_TOKEN'
+  | 'SHELLUI_APP_STORAGE_REQUEST'
+  | 'SHELLUI_APP_STORAGE_RESPONSE'
+  | 'SHELLUI_APP_STORAGE_CLEARED';
 
 export interface ShellUIMessage {
   type: ShellUIMessageType | string;
