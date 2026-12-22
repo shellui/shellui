@@ -64,10 +64,22 @@ async function parseError(response: Response): Promise<AppStorageHttpError> {
   return new AppStorageHttpError(message, response.status, code);
 }
 
+/** Keep `X-Shellui-App-Name` inside ISO-8859-1 so `Headers.set` never throws. */
+export function sanitizeAppNameHeader(name: string): string {
+  let out = '';
+  for (const char of name) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code <= 0x1f || code === 0x7f || code > 0xff) continue;
+    out += char;
+  }
+  return out.trim().slice(0, 120);
+}
+
 function writeHeaders(accessToken: string, appName: string, extra?: HeadersInit): Headers {
   const headers = new Headers(extra);
   headers.set('Authorization', `Bearer ${accessToken}`);
-  if (appName) headers.set('X-Shellui-App-Name', appName);
+  const safeName = sanitizeAppNameHeader(appName);
+  if (safeName) headers.set('X-Shellui-App-Name', safeName);
   return headers;
 }
 
@@ -215,9 +227,9 @@ export async function executeAppStorageOp(input: {
       (payload.data instanceof Blob && payload.data.type) ||
       'application/octet-stream';
     headers.set('Content-Type', contentType);
-    const url = `${root}/files/${scope}/${encodeFilePath(path)}${upsert ? '?upsert=true' : ''}`;
+    const url = `${root}/files/${scope}/${encodeFilePath(path)}?upsert=${upsert ? 'true' : 'false'}`;
     const response = await fetchImpl(url, {
-      method: upsert ? 'PUT' : 'POST',
+      method: 'PUT',
       headers,
       body: payload.data,
     });

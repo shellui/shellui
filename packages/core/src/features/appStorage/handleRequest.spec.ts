@@ -119,4 +119,58 @@ describe('handleAppStorageRequest', () => {
     expect(response.error).toMatchObject({ status: 403, code: 'missing_capability' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it('sanitizes a Unicode app name on writes and uses PUT for a file named delete', async () => {
+    replaceInstalledAppRecords([{ ...record(), name: 'Notes 📝\u0007' }]);
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => {
+      return new Response(
+        JSON.stringify({
+          path: 'delete',
+          etag: 'f1',
+          size: 2,
+          mime_type: 'text/plain',
+          updated_at: '2026-01-01T00:00:00Z',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+    const response = await handleAppStorageRequest({
+      storageUrl: 'https://storage.example',
+      accessToken: 'shell-token',
+      from: ['notes'],
+      eventOrigin: 'https://notes.example',
+      frameRegistry: frames,
+      payload: {
+        id: 'r4',
+        op: 'files.upload',
+        path: 'delete',
+        data: new Blob(['ok'], { type: 'text/plain' }),
+      },
+      fetchImpl,
+    });
+    expect(response.error).toBeUndefined();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      'https://storage.example/storage/v1/apps/notes/files/me/delete?upsert=false',
+    );
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT');
+    const headers = (fetchImpl.mock.calls[0]?.[1]?.headers ?? new Headers()) as Headers;
+    expect(headers.get('X-Shellui-App-Name')).toBe('Notes');
+  });
+
+  it('returns a fixed message when the storage call throws unexpectedly', async () => {
+    replaceInstalledAppRecords([record()]);
+    const fetchImpl = vi.fn(async () => {
+      throw new Error('socket hang up');
+    });
+    const response = await handleAppStorageRequest({
+      storageUrl: 'https://storage.example',
+      accessToken: 'shell-token',
+      from: ['notes'],
+      eventOrigin: 'https://notes.example',
+      frameRegistry: frames,
+      payload: { id: 'r5', op: 'usage' },
+      fetchImpl,
+    });
+    expect(response.error).toEqual({ message: 'Request failed', status: 500 });
+  });
 });

@@ -22,7 +22,7 @@ Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/
 
 ### ✨ Feature
 
-- `shellui.appStorage` stores JSON documents and files for one installed Marketplace app. The iframe never sends `app_id` or `user_id`. `AppStorageBridge` in the root shell resolves the catalog slug from the installed record, checks the `app-storage` capability, and calls storage-service with the host session. Nested frames, config apps, and a missing grant get a structured error. The SDK may cache reads in IndexedDB under an opaque `appStorageScope`, and drops that cache on sign-out, a company switch, a `sessionMarker` change, or `SHELLUI_APP_STORAGE_CLEARED`.
+- `shellui.appStorage` stores JSON documents and files for one installed Marketplace app. The iframe never sends `app_id` or `user_id`. `AppStorageBridge` in the root shell resolves the catalog slug from the installed record, checks the `app-storage` capability, and calls storage-service with the host session. Nested frames, config apps, and a missing grant get a structured error. The SDK may cache `me` JSON reads and key lists in IndexedDB under an opaque `appStorageScope`, and drops that cache on sign-out, a company switch, a `sessionMarker` change, a 412 or 404, or `SHELLUI_APP_STORAGE_CLEARED`. `company` reads are not cached.
 - The install dialog and **Permissions** offer `app-storage`. App storage needs storage-service with `/storage/v1/apps`.
 
 ### 🚨 Changed

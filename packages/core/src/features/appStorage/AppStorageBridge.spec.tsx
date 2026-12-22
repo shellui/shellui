@@ -105,4 +105,49 @@ describe('AppStorageBridge', () => {
       to: ['*'],
     });
   });
+
+  it('ignores a request with no sender frame', async () => {
+    const listener = listeners.get('SHELLUI_APP_STORAGE_REQUEST');
+    await act(async () => {
+      listener?.({ type: 'SHELLUI_APP_STORAGE_REQUEST', payload: { id: 'r0', op: 'usage' } }, {
+        origin: 'https://notes.example',
+      } as MessageEvent);
+    });
+    expect(handle).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('replies 401 when logout happens before an in-flight request finishes', async () => {
+    let release: ((value: unknown) => void) | undefined;
+    handle.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const listener = listeners.get('SHELLUI_APP_STORAGE_REQUEST');
+    await act(async () => {
+      listener?.(
+        {
+          type: 'SHELLUI_APP_STORAGE_REQUEST',
+          payload: { id: 'r9', op: 'usage' },
+          from: ['frame-1'],
+        },
+        { origin: 'https://notes.example' } as MessageEvent,
+      );
+    });
+    session.current = null;
+    act(() => root.render(<AppStorageBridge />));
+    await act(async () => {
+      release?.({ id: 'r9', data: { userBytes: 1 } });
+    });
+    expect(sendMessage).toHaveBeenCalledWith({
+      type: 'SHELLUI_APP_STORAGE_RESPONSE',
+      payload: {
+        id: 'r9',
+        error: { message: 'Not authenticated', status: 401, code: 'not_authenticated' },
+      },
+      to: ['frame-1'],
+    });
+  });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { AppStorageClient } from './client.js';
-import type { AppStorageCache } from './cache.js';
+import { APP_STORAGE_ACTIVE_SCOPE_KEY, cacheKey, type AppStorageCache } from './cache.js';
 import type { AppStorageTransport } from './transport.js';
 import { AppStorageError } from './types.js';
 
@@ -22,7 +22,10 @@ function memoryCache(): AppStorageCache & { store: Map<string, unknown> } {
   };
 }
 
-function setup(transportImpl?: AppStorageTransport['request']) {
+function setup(
+  transportImpl?: AppStorageTransport['request'],
+  cache: AppStorageCache & { store: Map<string, unknown> } = memoryCache(),
+) {
   const requests: unknown[] = [];
   const transport: AppStorageTransport = {
     request: vi.fn(async (payload) => {
@@ -66,10 +69,13 @@ function setup(transportImpl?: AppStorageTransport['request']) {
       return () => undefined;
     },
   };
-  const cache = memoryCache();
   const client = new AppStorageClient(transport, sdk, cache);
   client.start();
-  return { client, requests, cache, listeners, sdk };
+  return { client, requests, cache, listeners, sdk, transport };
+}
+
+function dataKeys(cache: { store: Map<string, unknown> }): string[] {
+  return [...cache.store.keys()].filter((key) => key !== APP_STORAGE_ACTIVE_SCOPE_KEY);
 }
 
 describe('AppStorageClient', () => {
@@ -103,13 +109,110 @@ describe('AppStorageClient', () => {
     await client.json.get('prefs');
     await client.json.get('prefs');
     expect(requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(1);
-    expect(cache.store.size).toBeGreaterThan(0);
+    expect(dataKeys(cache).length).toBeGreaterThan(0);
     client.applySettings({ appStorageScope: 'scope-b', sessionMarker: 'marker-b' });
     await vi.waitFor(() => {
-      expect(cache.store.size).toBe(0);
+      expect(dataKeys(cache)).toHaveLength(0);
     });
     await client.json.get('prefs');
     expect(requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(2);
+  });
+
+  it('retries json.set after a 412 by reading a fresh document', async () => {
+    let etag = 'e1';
+    const { client, requests } = setup(async (payload) => {
+      if (payload.op === 'json.get') {
+        return { key: payload.key, value: { n: 1 }, etag, size: 7, updatedAt: 't' };
+      }
+      if (payload.op === 'json.set') {
+        if (payload.ifMatch === 'e1') {
+          etag = 'e2';
+          throw new AppStorageError('conflict', 412, 'precondition_failed');
+        }
+        return { key: payload.key, etag: 'e3', size: 7, updatedAt: 't3' };
+      }
+      return undefined;
+    });
+    await client.json.get('prefs');
+    await expect(client.json.set('prefs', { n: 2 }, { ifMatch: 'e1' })).rejects.toMatchObject({
+      status: 412,
+      code: 'precondition_failed',
+    });
+    const latest = await client.json.get('prefs');
+    expect(latest.etag).toBe('e2');
+    await expect(
+      client.json.set('prefs', { n: 2 }, { ifMatch: latest.etag }),
+    ).resolves.toMatchObject({ etag: 'e3' });
+    expect(requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(2);
+  });
+
+  it('does not cache company-scope JSON and honors bypassCache', async () => {
+    const { client, requests } = setup();
+    await client.json.get('prefs', { scope: 'company' });
+    await client.json.get('prefs', { scope: 'company' });
+    expect(requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(2);
+    await client.json.get('prefs');
+    await client.json.get('prefs', { bypassCache: true });
+    expect(requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(4);
+  });
+
+  it('wipes a previous user cache on cold start when the stored scope differs', async () => {
+    const cache = memoryCache();
+    await cache.set(APP_STORAGE_ACTIVE_SCOPE_KEY, 'scope-old');
+    await cache.set(cacheKey('scope-old', 'json', 'me', 'prefs'), {
+      key: 'prefs',
+      value: { secret: true },
+      etag: 'old',
+      size: 4,
+      updatedAt: 't',
+    });
+    const { client, requests } = setup(undefined, cache);
+    await client.json.get('prefs');
+    expect(dataKeys(cache).some((key) => key.includes('scope-old'))).toBe(false);
+    expect(requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(1);
+    await expect(client.json.get('prefs')).resolves.toMatchObject({ value: { n: 1 } });
+  });
+
+  it('does not write a cache entry after the scope changes mid-request', async () => {
+    let release: ((value: unknown) => void) | undefined;
+    const { client, cache } = setup(
+      (payload) =>
+        new Promise((resolve) => {
+          if (payload.op === 'json.get') {
+            release = resolve;
+            return;
+          }
+          resolve(undefined);
+        }),
+    );
+    const pending = client.json.get('prefs');
+    await vi.waitFor(() => {
+      expect(release).toBeTypeOf('function');
+    });
+    client.applySettings({ appStorageScope: 'scope-b', sessionMarker: 'marker-b' });
+    release?.({ key: 'prefs', value: { n: 1 }, etag: 'e1', size: 7, updatedAt: 't' });
+    await pending;
+    await vi.waitFor(() => {
+      expect(dataKeys(cache)).toHaveLength(0);
+    });
+  });
+
+  it('invalidates another tab cache and emits a remote change', async () => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const first = setup();
+    const second = setup();
+    await first.client.json.get('prefs');
+    await second.client.json.get('prefs');
+    const seen: string[] = [];
+    second.client.onChange((change) => seen.push(change.reason));
+    await first.client.json.set('prefs', { n: 2 });
+    await vi.waitFor(() => {
+      expect(seen).toContain('remote');
+    });
+    await second.client.json.get('prefs');
+    expect(second.requests.filter((row) => (row as { op: string }).op === 'json.get')).toHaveLength(
+      2,
+    );
   });
 
   it('notifies onChange for local writes and host clears', async () => {

@@ -35,9 +35,11 @@ export const AppStorageBridge = () => {
   const accessToken = session?.accessToken ?? null;
   const subject = subjectOf(accessToken);
   const lastSubject = useRef(subject);
+  const generation = useRef(0);
 
   useEffect(() => {
     if (lastSubject.current !== subject) {
+      generation.current += 1;
       broadcastAppStorageCleared();
     }
     lastSubject.current = subject;
@@ -50,6 +52,8 @@ export const AppStorageBridge = () => {
       const payload = message.payload as AppStorageRequestPayload | undefined;
       if (!payload?.id || !payload.op) return;
       const from = (message.from ?? []).filter(Boolean);
+      if (from.length === 0) return;
+      const asked = generation.current;
       void handleAppStorageRequest({
         storageUrl,
         accessToken,
@@ -58,10 +62,16 @@ export const AppStorageBridge = () => {
         frameRegistry: shellui.frameRegistry,
         payload,
       }).then((response) => {
+        const stale = asked !== generation.current;
         shellui.sendMessage({
           type: APP_STORAGE_RESPONSE,
-          payload: response,
-          to: from.length ? from : undefined,
+          payload: stale
+            ? {
+                id: payload.id,
+                error: { message: 'Not authenticated', status: 401, code: 'not_authenticated' },
+              }
+            : response,
+          to: from,
         });
       });
     };

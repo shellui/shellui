@@ -53,6 +53,8 @@ export class AppStorageError extends Error {
 
 export type AppStorageJsonOptions = {
   scope?: AppStorageScope;
+  /** Skip the IndexedDB cache for this read. */
+  bypassCache?: boolean;
 };
 
 export type AppStorageJsonSetOptions = AppStorageJsonOptions & {

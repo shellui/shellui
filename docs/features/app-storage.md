@@ -40,18 +40,18 @@ try {
 
 Default `scope` is `me`. Pass `{ scope: 'company' }` for data every member of the company can read and write.
 
-| Call                                 | Purpose                                                   |
-| ------------------------------------ | --------------------------------------------------------- |
-| `json.get(key, options?)`            | Read one JSON document                                    |
-| `json.set(key, value, options?)`     | Create or update a document                               |
-| `json.remove(key, options?)`         | Delete a document                                         |
-| `json.keys(options?)`                | List keys with `size`, `etag`, `updatedAt`                |
-| `files.upload(path, data, options?)` | Create a file. `{ upsert: true }` replaces                |
-| `files.download(path, options?)`     | Download a `Blob`                                         |
-| `files.list(options?)`               | List files. Optional `prefix`                             |
-| `files.remove(path, options?)`       | Delete one file                                           |
-| `usage()`                            | `{ userBytes, companyBytes, totalBytes, limitBytes }`     |
-| `onChange(listener)`                 | Local writes, host clears, and other tabs of the same app |
+| Call                                 | Purpose                                                                             |
+| ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `json.get(key, options?)`            | Read one JSON document. `{ bypassCache: true }` skips the cache                     |
+| `json.set(key, value, options?)`     | Create or update a document                                                         |
+| `json.remove(key, options?)`         | Delete a document                                                                   |
+| `json.keys(options?)`                | List keys with `size`, `etag`, `updatedAt`. `{ bypassCache: true }` skips the cache |
+| `files.upload(path, data, options?)` | Create a file. `{ upsert: true }` replaces                                          |
+| `files.download(path, options?)`     | Download a `Blob`                                                                   |
+| `files.list(options?)`               | List files. Optional `prefix`                                                       |
+| `files.remove(path, options?)`       | Delete one file                                                                     |
+| `usage()`                            | `{ userBytes, companyBytes, totalBytes, limitBytes }`                               |
+| `onChange(listener)`                 | Local writes, host clears, and other tabs of the same app                           |
 
 ```typescript
 const stop = shellui.appStorage.onChange((change) => {
@@ -79,7 +79,7 @@ Outside the shell, or without the grant, the call fails with `AppStorageError`.
 
 ## Cache
 
-The SDK may cache JSON reads and file listings in IndexedDB. The cache key is `settings.appStorageScope`, an opaque value from the shell. It is not a user id or company id. The cache is dropped when `sessionMarker` or `appStorageScope` changes, on sign-out, on a company switch, and when the shell sends `SHELLUI_APP_STORAGE_CLEARED`. If IndexedDB is missing or blocked, the SDK skips the cache and talks to the shell every time.
+The SDK may cache `me` JSON reads and `me` key lists in IndexedDB. It does not cache `company` reads or file listings. The cache key is `settings.appStorageScope`, an opaque value from the shell. It is not a user id or company id. The cache is dropped when `sessionMarker` or `appStorageScope` changes, on sign-out, on a company switch, and when the shell sends `SHELLUI_APP_STORAGE_CLEARED`. A 412 or 404 also drops the matching `me` cache entries so a retry can read the current ETag. If IndexedDB is missing or blocked, the SDK skips the cache and talks to the shell every time.
 
 ## Limits and errors
 

@@ -93,7 +93,7 @@ export async function handleAppStorageRequest(input: {
     }
     return {
       id,
-      error: { message: err instanceof Error ? err.message : 'Request failed', status: 500 },
+      error: { message: 'Request failed', status: 500 },
     };
   }
 }

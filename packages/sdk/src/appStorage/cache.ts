@@ -7,6 +7,9 @@ const DB_NAME = 'shellui-app-storage';
 const STORE = 'entries';
 const DB_VERSION = 1;
 
+/** Reserved IndexedDB key for the opaque host scope that owns the current cache. */
+export const APP_STORAGE_ACTIVE_SCOPE_KEY = '__active_scope__';
+
 export type AppStorageCache = {
   get: (key: string) => Promise<unknown | undefined>;
   set: (key: string, value: unknown) => Promise<void>;
