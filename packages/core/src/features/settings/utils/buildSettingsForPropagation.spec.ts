@@ -998,6 +998,18 @@ describe('session marker for frames that get no token', () => {
     expect(markerFor('https://docs.example/', jwt({}))).toBeUndefined();
   });
 
+  it('sends an opaque appStorageScope only to an app with app-storage and an app id', () => {
+    replaceInstalledAppRecords([
+      record('notes', ['theme', 'app-storage'], 'notes'),
+      record('plain', ['theme']),
+    ]);
+    const stored = settingsFor('https://notes.example/', jwt({}));
+    expect(stored.appStorageScope).toMatch(/^[0-9a-f]{32}$/);
+    expect(stored.sessionMarker).toMatch(/^[0-9a-f]{32}$/);
+    expect(stored.appStorageScope).not.toBe(stored.sessionMarker);
+    expect(settingsFor('https://plain.example/', jwt({})).appStorageScope).toBeUndefined();
+  });
+
   it('gives a config frame with an app id a marker too', () => {
     const first = markerFor('https://kanban.example/', jwt({}));
     expect(first).toBeTruthy();

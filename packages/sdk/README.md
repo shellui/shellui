@@ -8,7 +8,7 @@ JavaScript and TypeScript SDK for apps hosted in Shellui, the open-source app sh
 npm install @shellui/sdk
 ```
 
-Shellui **0.10.3** is the current stable release: `npm install @shellui/sdk@0.10.3`.
+Shellui **0.11.0** is the current stable release: `npm install @shellui/sdk@0.11.0`.
 
 ## Full SDK
 
@@ -17,6 +17,7 @@ import { shellui } from '@shellui/sdk';
 
 await shellui.init();
 shellui.toast({ title: 'Hello', type: 'success' });
+await shellui.appStorage.json.set('prefs', { theme: 'dark' });
 ```
 
 ## Tiny CDN script
@@ -40,7 +41,7 @@ Or via npm:
 import shellui from '@shellui/sdk/tiny';
 ```
 
-API reference: [SDK docs](https://docs.shellui.com/sdk).
+API reference: [SDK docs](https://docs.shellui.com/sdk). Per-app JSON and files: [App storage](https://docs.shellui.com/features/app-storage).
 
 ## License
 

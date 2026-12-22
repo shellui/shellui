@@ -149,6 +149,11 @@ const sidebars = {
             },
             {
               type: 'doc',
+              id: 'features/app-storage',
+              label: 'App storage',
+            },
+            {
+              type: 'doc',
               id: 'features/storage-picker',
               label: 'Storage Picker',
             },

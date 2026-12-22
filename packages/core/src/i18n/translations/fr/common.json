@@ -189,6 +189,7 @@
       "storage": "Stockage",
       "ai": "IA",
       "app-token": "Jeton pour le backend de cette application",
+      "app-storage": "Stockage de l'application",
       "auth": "Connexion"
     },
     "installed": "{{name}} installé. Épinglé à votre barre latérale.",

@@ -189,6 +189,7 @@
       "storage": "Storage",
       "ai": "AI",
       "app-token": "Token for this app's backend",
+      "app-storage": "App storage",
       "auth": "Sign-in"
     },
     "installed": "{{name}} installed. Pinned to your sidebar.",

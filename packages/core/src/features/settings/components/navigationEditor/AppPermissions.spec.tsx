@@ -50,7 +50,7 @@ describe('AppPermissions app-token toggle', () => {
     const onCapabilities = render(app({ appId: 'acme/notes' }));
     expect(document.body.textContent).toContain('marketplace.capability.app-token');
     const toggles = document.querySelectorAll('button[role="switch"], input[type="checkbox"]');
-    expect(toggles).toHaveLength(5);
+    expect(toggles).toHaveLength(6);
     act(() => (toggles[4] as HTMLElement).click());
     expect(onCapabilities).toHaveBeenCalledWith(['theme', 'locale']);
   });
@@ -58,5 +58,11 @@ describe('AppPermissions app-token toggle', () => {
   it('does not offer app-token to an app without an app id', () => {
     render(app({ appId: undefined }));
     expect(document.body.textContent).not.toContain('marketplace.capability.app-token');
+    expect(document.body.textContent).not.toContain('marketplace.capability.app-storage');
+  });
+
+  it('lets the person turn app-storage off for an app with an app id', () => {
+    render(app({ appId: 'acme/notes', capabilities: ['theme', 'locale', 'app-storage'] }));
+    expect(document.body.textContent).toContain('marketplace.capability.app-storage');
   });
 });

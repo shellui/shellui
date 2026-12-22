@@ -14,6 +14,7 @@ import { AppBackendSessionHost } from './features/auth/appBackend/AppBackendSess
 import { AuthProvider } from './features/auth/AuthProvider';
 import { StorageBridge } from './features/storage/StorageBridge';
 import { AppTokenBridge } from './features/auth/appBackend/AppTokenBridge';
+import { AppStorageBridge } from './features/appStorage/AppStorageBridge';
 import { ShellAiHost } from './features/ai/ShellAiHost';
 import { SonnerProvider } from './features/sonner/SonnerContext';
 import { ChromeActionsHost, ChromeActionsProvider } from './features/chromeActions';
@@ -147,6 +148,7 @@ const App = () => {
           <AppBackendSessionHost />
           <StorageBridge />
           <AppTokenBridge />
+          <AppStorageBridge />
           <SettingsProvider>
             <McpPersonalStatusPrefetch />
             <ShellAiHost />

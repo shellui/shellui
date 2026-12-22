@@ -137,6 +137,7 @@ describe('MessageSecurityPolicy', () => {
     expect(PRIVILEGED_COMPANION_MESSAGE_TYPES.has('SHELLUI_TOAST')).toBe(true);
     expect(PRIVILEGED_COMPANION_MESSAGE_TYPES.has('SHELLUI_OPEN_MODAL')).toBe(true);
     expect(PRIVILEGED_COMPANION_MESSAGE_TYPES.has('SHELLUI_AI_REQUEST')).toBe(true);
+    expect(PRIVILEGED_COMPANION_MESSAGE_TYPES.has('SHELLUI_APP_STORAGE_REQUEST')).toBe(true);
   });
 });
 

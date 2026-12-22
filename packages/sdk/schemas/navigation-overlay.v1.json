@@ -130,11 +130,20 @@
         "thirdParty": { "const": true },
         "capabilities": {
           "type": "array",
-          "maxItems": 8,
+          "maxItems": 9,
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "enum": ["theme", "locale", "ui", "navigate", "storage", "ai", "app-token"]
+            "enum": [
+              "theme",
+              "locale",
+              "ui",
+              "navigate",
+              "storage",
+              "ai",
+              "app-token",
+              "app-storage"
+            ]
           }
         },
         "installedAt": {

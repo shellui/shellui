@@ -113,6 +113,8 @@ The SDK posts `SHELLUI_STORAGE_REQUEST` (including `File` / `Blob`) to the paren
 
 Errors are `StorageError` with `message`, `status`, and optional `code`. To pick files in a modal, see [Storage picker](/features/storage-picker). The API shape matches [Supabase Storage](https://supabase.com/docs/guides/storage) where listed.
 
+Per-app JSON and files for an installed Marketplace app use [`shellui.appStorage`](/features/app-storage), not `shellui.storage`.
+
 ## Related pages
 
-- [Administration](/features/administration), [Authentication](/features/authentication), [SDK](/sdk)
+- [Administration](/features/administration), [Authentication](/features/authentication), [SDK](/sdk), [App storage](/features/app-storage)

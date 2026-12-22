@@ -24,6 +24,8 @@ export default defineConfig({
       'src/features/settings/SettingsProvider.spec.tsx',
       'src/features/settings/SettingsProvider.signout.spec.tsx',
       'src/features/storage/**/*.spec.ts',
+      'src/features/appStorage/**/*.spec.ts',
+      'src/features/appStorage/**/*.spec.tsx',
       'src/service-worker/**/*.spec.ts',
       'src/features/transfers/**/*.spec.ts',
       'src/features/ai/**/*.spec.ts',

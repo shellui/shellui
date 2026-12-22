@@ -108,6 +108,8 @@ Every app installed at runtime is treated as third-party, whatever the catalog s
 
 **Token for this app's backend** (`app-token`) lets the app call `shellui.getAccessToken()` for a token made for it alone (`aud` is `app:` followed by the catalog slug). Any catalog app may ask for it. When an install or an update asks for it, the dialog also says what the app receives: your account ID, name, email address, company, groups and whether you own the company. A company app that starts asking for it asks each member again. The person can turn it off in **Permissions**. See [App tokens](/features/authentication#app-tokens-for-your-apps-own-backend).
 
+**App storage** (`app-storage`) lets the app call `shellui.appStorage` for JSON documents and files in its own storage-service bucket. The shell never lets the iframe choose `app_id` or `user_id`. A company app that starts asking for it asks each member again. The person can turn it off in **Permissions**. See [App storage](/features/app-storage).
+
 **Sign-in** and **embedded frames** are never granted to a third-party install. A payload that asks for `auth`, `safeForAuthToken`, or `childFrames` does not receive them.
 
 Third-party iframes use `referrerPolicy="no-referrer"`, a sandbox of `allow-same-origin allow-scripts allow-forms` (no popups, no top navigation), and an empty Permissions-Policy `allow` attribute. Their document URL must be HTTPS. `http://localhost` is allowed for local development. Remote icons render in an image element. Inline SVG is not injected.
@@ -137,7 +139,7 @@ When `navigationCustomization.enabled` is true, Settings includes **Navigation**
 - Undo the last changes (up to 10) with **Undo** or Ctrl/Cmd+Z
 - Hide or show unlocked items. `locked: true` stays visible and shows a locked state
 - Uninstall an app that was installed from Shellui Marketplace
-- Turn `ui`, `navigate`, `storage`, and `ai` off for a third-party app without uninstalling it. The change applies on the next message from that frame
+- Turn `ui`, `navigate`, `storage`, `ai`, `app-token`, and `app-storage` off for a third-party app without uninstalling it. The change applies on the next message from that frame
 - Reset navigation to the build-time `shellui.config.json` list
 
 Changes save as you make them, and the sidebar updates at once with no page refresh. Settings runs in its own frame, so the shell tells its other documents (the sidebar frame and other tabs of the same origin) through a `BroadcastChannel` named `shellui:navigation-overlay`. The message carries no layout. Each receiver reads the saved layout again through its own storage and validates it.

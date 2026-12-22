@@ -42,6 +42,7 @@ export const PRIVILEGED_COMPANION_MESSAGE_TYPES = new Set([
   'SHELLUI_SELECT_STORAGE',
   'SHELLUI_SETTINGS_REQUESTED',
   'SHELLUI_AI_REQUEST',
+  'SHELLUI_APP_STORAGE_REQUEST',
 ]);
 
 /** Origins the host passed as `allowedMessageOrigins`, used when the browser cannot name the parent. */

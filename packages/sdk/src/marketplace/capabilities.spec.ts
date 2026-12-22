@@ -82,3 +82,21 @@ describe('app-token capability', () => {
     expect(explainCapabilityDenial('SHELLUI_APP_TOKEN_REQUEST', null)).toBeNull();
   });
 });
+
+describe('app-storage capability', () => {
+  it('is grantable to third-party apps and gates the app storage request', () => {
+    expect(sanitizeCapabilityList(['app-storage'], true)).toEqual([
+      'theme',
+      'locale',
+      'app-storage',
+    ]);
+    const without = { thirdParty: true, capabilities: new Set(['theme', 'locale']) };
+    expect(explainCapabilityDenial('SHELLUI_APP_STORAGE_REQUEST', without)).toMatch(/app-storage/);
+    const granted = {
+      thirdParty: true,
+      capabilities: new Set(['theme', 'locale', 'app-storage']),
+    };
+    expect(explainCapabilityDenial('SHELLUI_APP_STORAGE_REQUEST', granted)).toBeNull();
+    expect(explainCapabilityDenial('SHELLUI_APP_STORAGE_REQUEST', null)).toBeNull();
+  });
+});

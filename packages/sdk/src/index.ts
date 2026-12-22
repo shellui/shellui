@@ -59,6 +59,8 @@ import {
   type AppTokenClient,
   type GetAccessTokenOptions,
 } from './auth/appToken.js';
+import { createAppStorageClient, type AppStorageClient } from './appStorage/client.js';
+import { createAppStorageTransport } from './appStorage/transport.js';
 import {
   bindVisibleResume,
   createSessionRequestGate,
@@ -226,6 +228,32 @@ export type {
   StorageResolvedItem,
 } from './storage/types.js';
 export { StorageClient, StorageBucketApi } from './storage/client.js';
+export { AppStorageClient } from './appStorage/client.js';
+export { AppStorageError } from './appStorage/types.js';
+export type {
+  AppStorageScope,
+  AppStorageErrorCode,
+  AppStorageJsonOptions,
+  AppStorageJsonSetOptions,
+  AppStorageJsonRemoveOptions,
+  AppStorageJsonDocument,
+  AppStorageJsonKey,
+  AppStorageJsonWriteResult,
+  AppStorageFileListOptions,
+  AppStorageFileUploadOptions,
+  AppStorageFileObject,
+  AppStorageFileWriteResult,
+  AppStorageUsage,
+  AppStorageChange,
+  AppStorageChangeListener,
+  AppStorageRequestPayload,
+  AppStorageResponsePayload,
+} from './appStorage/types.js';
+export {
+  APP_STORAGE_REQUEST,
+  APP_STORAGE_RESPONSE,
+  APP_STORAGE_CLEARED,
+} from './appStorage/types.js';
 
 export { AiClient, LanguageModelApi } from './ai/languageModel.js';
 export type { LanguageModelSession } from './ai/languageModel.js';
@@ -255,6 +283,8 @@ export class ShellUISDK {
   callbackRegistry: CallbackRegistry;
   initialSettings: Settings | null;
   storage: StorageClient;
+  /** Per-app JSON documents and files. Installed Marketplace apps with `app-storage`. */
+  appStorage: AppStorageClient;
   /** On-device AI (Prompt API / LanguageModel shape). Shell runs inference. */
   ai: AiClient;
   /** Shellui Marketplace bridge. The host accepts these calls only from `marketplace.url`. */
@@ -289,6 +319,7 @@ export class ShellUISDK {
     this.callbackRegistry = new CallbackRegistry();
     this.initialSettings = null;
     this.storage = new StorageClient(createPostMessageTransport(this));
+    this.appStorage = createAppStorageClient(this, createAppStorageTransport(this));
     this.ai = new AiClient(createAiPostMessageTransport(this));
     this.marketplace = createMarketplaceClient(this);
     this._appTokens = createAppTokenClient({
@@ -352,6 +383,7 @@ export class ShellUISDK {
     await setupKeyListener();
     await this._setupCallbackListeners();
     await this._setupInitialSettings();
+    this.appStorage.start();
     this._setupEmbeddedSessionRefresh();
     this._setupLayoutChromeListeners();
     this._applyChromeFromSettings(this.initialSettings ?? undefined);
@@ -528,6 +560,7 @@ export class ShellUISDK {
         this._appTokens.clear();
       }
       this.initialSettings = reconciled.settings;
+      this.appStorage.applySettings(reconciled.settings);
       if (reconciled.settings.layoutChrome) {
         this.layoutChrome = reconciled.settings.layoutChrome;
       }
@@ -814,6 +847,7 @@ export {
 } from './utils/appLocation.js';
 export const shellui = sdk;
 export const storage = sdk.storage;
+export const appStorage = sdk.appStorage;
 export const ai = sdk.ai;
 export const marketplace = sdk.marketplace;
 export const getAccessToken = (options?: GetAccessTokenOptions): Promise<string | null> =>

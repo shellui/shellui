@@ -52,7 +52,7 @@ URL changes are shared with the shell automatically. Auth, storage, toasts, dial
 ## Install and init
 
 ```bash
-npm install @shellui/sdk@0.10.3
+npm install @shellui/sdk@0.11.0
 ```
 
 ```typescript
@@ -328,6 +328,7 @@ Common types:
 - `SHELLUI_OPEN_MODAL`, `SHELLUI_CLOSE_MODAL`, `SHELLUI_OPEN_DRAWER`, `SHELLUI_CLOSE_DRAWER`, `SHELLUI_OVERLAY_SIZE`
 - `SHELLUI_NAVIGATE`, `SHELLUI_LOGIN`, `SHELLUI_INITIALIZED`
 - `SHELLUI_STORAGE_REQUEST` / `SHELLUI_STORAGE_RESPONSE`
+- `SHELLUI_APP_STORAGE_REQUEST` / `SHELLUI_APP_STORAGE_RESPONSE` / `SHELLUI_APP_STORAGE_CLEARED`
 - `SHELLUI_SELECT_STORAGE` / `SHELLUI_SELECT_STORAGE_RESULT`
 - `SHELLUI_AI_REQUEST` / `SHELLUI_AI_RESPONSE` / `SHELLUI_AI_STREAM`
 - `SHELLUI_LAYOUT_CHROME`, `SHELLUI_CONTENT_SCROLL`
@@ -358,6 +359,8 @@ Namespaces: `'shellsdk'`, `'shellcore'`, plus names you pass to `getLogger`.
 
 **Storage:** `storage`, `selectFolders`, `selectFiles`, `selectStorage`.
 
+**App storage:** `appStorage.json`, `appStorage.files`, `appStorage.usage`, `appStorage.onChange` (installed Marketplace apps with `app-storage`, see [App storage](/features/app-storage)).
+
 **Auth:** `getAccessToken` (a token for this app's own backend, see [App tokens](/features/authentication#app-tokens-for-your-apps-own-backend)).
 
 **Bus:** `addMessageListener`, `removeMessageListener`, `sendMessage`, `sendMessageToParent`, `propagateMessage`.
@@ -371,6 +374,6 @@ Prefer TypeScript types from `@shellui/sdk` (`ToastOptions`, `DialogOptions`, `O
 ## Related pages
 
 - [Toasts](/features/toasts), [Dialogs](/features/dialogs), [Floating chrome actions](/features/chrome-actions), [Modals and drawers](/features/modals-drawers)
-- [Storage](/features/storage), [Storage picker](/features/storage-picker)
+- [Storage](/features/storage), [App storage](/features/app-storage), [Storage picker](/features/storage-picker)
 - [Navigation](/features/navigation)
 - [Create a project - shell plus an iframe app](/quickstart#shell-plus-an-iframe-app)
