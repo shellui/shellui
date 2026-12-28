@@ -11,13 +11,6 @@ export interface AuthBackend {
     codeVerifier?: string;
     nowSeconds: number;
   }) => Promise<AuthSession | null>;
-  exchangeOAuthCode: (params: {
-    provider: string;
-    code: string;
-    redirectUri: string;
-    oauthClientId?: number;
-    nowSeconds: number;
-  }) => Promise<AuthSession | null>;
   restoreSession: (
     storedSession: AuthSession | null,
     nowSeconds: number,

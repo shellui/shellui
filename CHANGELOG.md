@@ -18,6 +18,13 @@ Notable changes to this project. Format: [Keep a Changelog](https://keepachangel
 Sample: https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🗑 Removed
+
+- The shell no longer reads identity tokens from the URL fragment. identity-service removed `OAUTH_TOKEN_DELIVERY=fragment`. Sign-in uses the one-time `shellui_auth_code` with PKCE.
+- The unused `POST /api/v1/oauth/exchange` callback path is gone. Current sign-in never lands a provider `?code=` on `/login/callback`. The active exchange is `POST /api/v1/oauth/session` with `code_verifier`.
+
 ## [0.11.0] - 2026-12-22
 
 ### ✨ Feature

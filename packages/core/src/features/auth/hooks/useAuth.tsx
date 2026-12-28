@@ -27,12 +27,6 @@ export interface AuthContextValue {
     redirectTo: string;
     codeVerifier?: string;
   }) => Promise<OAuthCallbackResult>;
-  completeOAuthCallback: (params: {
-    provider: string;
-    code: string;
-    redirectUri: string;
-    oauthClientId?: number;
-  }) => Promise<OAuthCallbackResult>;
   startOAuth: (provider: string, redirectPath?: string, oauthClientId?: number) => boolean;
   startWeb3Ethereum: () => Promise<boolean>;
   getAuthSettings: () => Promise<AuthSettings>;

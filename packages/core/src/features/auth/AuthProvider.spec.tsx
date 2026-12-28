@@ -23,7 +23,6 @@ const { shellConfig, backend } = vi.hoisted(() => ({
     type: 'shellui' as const,
     refreshAuthSession: vi.fn(),
     exchangeOAuthSessionCode: vi.fn(),
-    exchangeOAuthCode: vi.fn(async () => null),
     restoreSession: vi.fn(async () => null),
     logout: vi.fn(),
     resolveIdentityBrowserLogoutUrl: vi.fn(async () => null as string | null),

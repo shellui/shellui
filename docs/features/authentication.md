@@ -152,7 +152,7 @@ When the shell host serves `/api/auth` (`shellui start`, `serve:dist`, or your p
 
 Without those routes, sessions persist in browser storage. The shell refreshes access tokens before expiry while the tab is open and persists rotated refresh tokens from `POST /api/v1/token`.
 
-With identity-service **0.5.0+**, the default OAuth delivery is a one-time `shellui_auth_code` query param on `/login/callback`. With the host routes up, the shell posts that code to `POST /api/auth/session`. Otherwise it exchanges the code at `POST /api/v1/oauth/session` and stores the returned JSON tokens. Legacy fragment delivery (`#access_token=…&refresh_token=…`) still works when identity is configured with `OAUTH_TOKEN_DELIVERY=fragment` or `token_delivery=fragment` on authorize. That fragment puts the refresh token in the page. Older shells that receive provider `?code=` on the frontend continue to use `POST /api/v1/oauth/exchange`, which also returns tokens to the page.
+After sign-in, identity-service returns a one-time `shellui_auth_code` query param on `/login/callback`. With the host routes up, the shell posts that code to `POST /api/auth/session`. Otherwise it exchanges the code at `POST /api/v1/oauth/session` and stores the returned JSON tokens.
 
 Browser sign-in, both social sign-in and magic link, sends PKCE S256. The start request includes `code_challenge` and `code_challenge_method=S256`, and the session exchange includes `code_verifier`. The verifier is stored in `localStorage` (`shellui.auth.web.pkce`) so a magic link opened in another tab of the same browser can finish. The verifier is not the refresh token.
 

@@ -7,7 +7,6 @@ import {
   buildAuthUrlWithNext,
   resolveOAuthSessionRedirectTo,
   captureCliCallbackFromSearch,
-  hashHasOAuthTokens,
   inferAccessPendingErrorCode,
   isAccessPendingErrorCode,
   loginErrorMessageKey,
@@ -26,13 +25,6 @@ import { AccessPendingView } from './AccessPendingView';
 const SHELLUI_OAUTH_ERROR_PARAM = 'shellui_oauth_error';
 const SHELLUI_OAUTH_ERROR_CODE_PARAM = 'shellui_oauth_error_code';
 const PENDING_STORAGE_PREFIX = 'shellui.oauth.access_pending:';
-
-const toPositiveInt = (raw: string | null): number | undefined => {
-  if (!raw) return undefined;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return undefined;
-  return Math.trunc(n);
-};
 
 type PendingAccess = { message: string; code: string };
 
@@ -93,25 +85,16 @@ export const OAuthCallbackView = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const {
-    completeOAuthCallback,
-    completeOAuthSessionCallback,
-    isAuthenticated,
-    isLoading,
-    session,
-  } = useAuth();
+  const { completeOAuthSessionCallback, isAuthenticated, isLoading, session } = useAuth();
   const [localError, setLocalError] = useState<string | null>(null);
   const [pendingAccess, setPendingAccess] = useState<PendingAccess | null>(null);
   const [isWorking, setIsWorking] = useState(true);
-  /** OAuth `code` we already started exchanging (avoid double-spend / Strict Mode races). */
-  const startedCodeRef = useRef<string | null>(null);
   /** Session auth code we already started exchanging (identity 0.5.0 default delivery). */
   const startedAuthCodeRef = useRef<string | null>(null);
   const nextPath = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return normalizeNextPath(params.get('next')) ?? '/';
   }, [location.search]);
-  const fragmentHasTokens = useMemo(() => hashHasOAuthTokens(location.hash), [location.hash]);
 
   useEffect(() => {
     captureCliCallbackFromSearch(location.search);
@@ -131,9 +114,9 @@ export const OAuthCallbackView = () => {
   useEffect(() => {
     if (isSilentAuthCallbackFrame()) return;
     if (isAuthenticated) return;
-    // Identity bounce lands with tokens in the hash; AuthProvider restores the session.
-    // Stay on "Completing…" while hash is present or auth bootstrap is still running.
-    if (fragmentHasTokens || isLoading) {
+    // Stay on "Completing…" while auth bootstrap is still running. Supabase may
+    // still restore a session from the location hash during that bootstrap.
+    if (isLoading) {
       setIsWorking(true);
       setLocalError(null);
       return;
@@ -165,8 +148,6 @@ export const OAuthCallbackView = () => {
     }
 
     const authCode = params.get(SHELLUI_AUTH_CODE_PARAM);
-    const code = params.get('code');
-    const provider = params.get('provider');
 
     const applyExchangeFailure = (
       exchangeKey: string,
@@ -284,63 +265,12 @@ export const OAuthCallbackView = () => {
       };
     }
 
-    if (!code || !provider) {
-      const message = 'Missing OAuth callback parameters.';
-      if (redirectCliCallbackError(message)) return;
-      setLocalError(message);
-      setIsWorking(false);
-      return;
-    }
-
-    const cachedPending = readPendingForCode(code);
-    if (cachedPending) {
-      if (redirectCliCallbackError(cachedPending.message, cachedPending.code)) return;
-      setPendingAccess(cachedPending);
-      setIsWorking(false);
-      navigate(buildLoginPendingUrl(nextPath, cachedPending), { replace: true });
-      return;
-    }
-
-    if (startedCodeRef.current === code) {
-      return;
-    }
-    startedCodeRef.current = code;
-
-    let cancelled = false;
-    const runLegacyExchange = async () => {
-      const redirectUri = `${window.location.origin}${location.pathname}${location.search}`;
-      let result: { ok: boolean; error?: string | null; errorCode?: string | null };
-      try {
-        result = await completeOAuthCallback({
-          provider,
-          code,
-          redirectUri,
-          oauthClientId: toPositiveInt(params.get('company_oauth_client_id')),
-        });
-      } catch (err) {
-        result = {
-          ok: false,
-          error: err instanceof Error ? err.message : 'Unable to complete OAuth login.',
-          errorCode: null,
-        };
-      }
-
-      if (!result.ok) {
-        applyExchangeFailure(code, result, cancelled);
-        return;
-      }
-
-      clearPendingForCode(code);
-    };
-
-    void runLegacyExchange();
-    return () => {
-      cancelled = true;
-    };
+    const message = 'Missing OAuth callback parameters.';
+    if (redirectCliCallbackError(message)) return;
+    setLocalError(message);
+    setIsWorking(false);
   }, [
-    completeOAuthCallback,
     completeOAuthSessionCallback,
-    fragmentHasTokens,
     isAuthenticated,
     isLoading,
     location.pathname,
@@ -352,9 +282,7 @@ export const OAuthCallbackView = () => {
 
   const backToLogin = () => {
     const params = new URLSearchParams(location.search);
-    const code = params.get('code');
     const authCode = params.get(SHELLUI_AUTH_CODE_PARAM);
-    if (code) clearPendingForCode(code);
     if (authCode) clearPendingForCode(authCode);
     navigate(buildAuthUrlWithNext(urls.login, nextPath), { replace: true });
   };
