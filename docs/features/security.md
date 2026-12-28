@@ -103,8 +103,6 @@ Reject a body that only contains `refresh_token`. Do not put `refresh_token` in 
 
 - **Magic link** in the browser uses the same one-time `shellui_auth_code` as OAuth. With the host routes up, the refresh token stays on the host.
 - **Password.** The shell login page has no password form, so it does not receive a refresh token.
-- **URL fragment delivery** (`#access_token` and `#refresh_token`, identity `OAUTH_TOKEN_DELIVERY=fragment`) puts the refresh token in the page. The shell stores it in `sessionStorage` and refreshes it with identity directly. It does not post that token to the host.
-- **Legacy provider `?code=`** (`POST /api/v1/oauth/exchange`) still returns tokens to the page.
 - **`shellui login` in the browser** forwards the refresh token to the CLI on a loopback URL. That exchange stays on the page so the CLI receives both tokens. It does not use the host cookie.
 - **Supabase** sign-in still returns the refresh token to the page. The host code exchange is for `backend.type` `shellui` only.
 - **Per-app and regional sessions** keep their own refresh token in `sessionStorage`. Signing out of the shell still clears them.

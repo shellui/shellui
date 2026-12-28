@@ -1,6 +1,5 @@
 import {
   buildSessionFromTokenPayload,
-  buildSessionFromParams,
   getShellUILoginClientTimezone,
   getShellUILoginDeviceId,
   isSessionExpired,
@@ -16,7 +15,6 @@ import type { AuthSession, AuthSettings, UserPreferences } from '../types';
 import type { AuthBackend } from './types';
 
 const USER_PREFERENCES_ENDPOINT = '/api/v1/preferences';
-const OAUTH_EXCHANGE_ENDPOINT = '/api/v1/oauth/exchange';
 const OAUTH_SESSION_ENDPOINT = '/api/v1/oauth/session';
 const MAGIC_LINK_REQUEST_ENDPOINT = '/api/v1/magic-link/request';
 const USER_ENDPOINT = '/api/v1/user';
@@ -96,10 +94,7 @@ export const createShellUIAuthBackend = ({
 
   return {
     type: 'shellui',
-    readSessionFromCallback: (locationHash, nowSeconds) => {
-      const hashParams = new URLSearchParams(locationHash.replace(/^#/, ''));
-      return buildSessionFromParams(hashParams, nowSeconds);
-    },
+    readSessionFromCallback: () => null,
     exchangeOAuthSessionCode: async ({ authCode, redirectTo, codeVerifier, nowSeconds }) => {
       if (!backendUrl) {
         throw new Error('Missing Shellui backend URL.');
@@ -114,43 +109,6 @@ export const createShellUIAuthBackend = ({
           auth_code: authCode,
           redirect_to: redirectTo,
           ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
-        }),
-      });
-      const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!response.ok) {
-        parseAuthErrorPayload(payload, response);
-      }
-      return buildSessionFromTokenPayload(payload, nowSeconds);
-    },
-    exchangeOAuthCode: async ({ provider, code, redirectUri, oauthClientId, nowSeconds }) => {
-      if (!backendUrl) {
-        throw new Error('Missing Shellui backend URL.');
-      }
-      const selectedCompanyId = getShellUILoginCompanyId(companyId);
-      if (!selectedCompanyId) {
-        throw new Error('Missing company_id for OAuth exchange.');
-      }
-      const endpoint = new URL(`${backendUrl}${OAUTH_EXCHANGE_ENDPOINT}`);
-      endpoint.searchParams.set('company_id', selectedCompanyId);
-      const clientTz = getShellUILoginClientTimezone();
-      const clientDeviceId = getShellUILoginDeviceId();
-      const response = await fetch(endpoint.toString(), {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          provider,
-          code,
-          redirect_uri: redirectUri,
-          ...(typeof oauthClientId === 'number' &&
-          Number.isFinite(oauthClientId) &&
-          oauthClientId > 0
-            ? { company_oauth_client_id: Math.trunc(oauthClientId) }
-            : {}),
-          ...(clientTz ? { client_timezone: clientTz } : {}),
-          ...(clientDeviceId ? { client_device_id: clientDeviceId } : {}),
         }),
       });
       const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;

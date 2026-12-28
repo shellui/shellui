@@ -143,6 +143,15 @@ describe('shellui backend sendMagicLink', () => {
   });
 });
 
+describe('shellui backend callback leftovers', () => {
+  test('does not read identity tokens from the URL fragment', () => {
+    const backend = createShellUIAuthBackend({ backendUrl: 'https://auth.example.com' });
+    expect(
+      backend.readSessionFromCallback('#access_token=a&refresh_token=b', 1_700_000_000),
+    ).toBeNull();
+  });
+});
+
 describe('shellui backend OAuth session', () => {
   const fetchMock = vi.fn();
 

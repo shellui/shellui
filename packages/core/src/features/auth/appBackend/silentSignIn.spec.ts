@@ -28,7 +28,7 @@ describe('buildSilentAuthorizeUrl', () => {
     );
   });
 
-  it('uses PKCE, prompt=none, and code delivery without a shell token', () => {
+  it('uses PKCE and prompt=none without a shell token', () => {
     const shellToken = 'shell-access-token.should.not.appear';
     const url = new URL(
       buildSilentAuthorizeUrl({
@@ -42,7 +42,7 @@ describe('buildSilentAuthorizeUrl', () => {
     );
     expect(`${url.origin}${url.pathname}`).toBe('https://id.other.example/api/v1/authorize');
     expect(url.searchParams.get('prompt')).toBe('none');
-    expect(url.searchParams.get('token_delivery')).toBe('code');
+    expect(url.searchParams.get('token_delivery')).toBeNull();
     expect(url.searchParams.get('code_challenge')).toBe('challenge-value');
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('provider')).toBe('google');

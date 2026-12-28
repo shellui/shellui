@@ -120,7 +120,6 @@ export function buildSilentAuthorizeUrl(input: {
   authorizeUrl.searchParams.set('code_challenge', input.codeChallenge);
   authorizeUrl.searchParams.set('code_challenge_method', PKCE_CHALLENGE_METHOD);
   authorizeUrl.searchParams.set('prompt', 'none');
-  authorizeUrl.searchParams.set('token_delivery', 'code');
   const companyId = getShellUILoginCompanyId(input.companyId);
   if (companyId) authorizeUrl.searchParams.set('company_id', companyId);
   if (input.clientTimezone) authorizeUrl.searchParams.set('client_timezone', input.clientTimezone);

@@ -112,7 +112,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [hostCookieActive, setHostCookieActive] = useState(false);
   /**
    * Cookie refresh returned 401 while this tab still holds a refresh token from
-   * a path that does not use the host (URL fragment, legacy provider code).
+   * a path that does not use the host (direct session exchange, CLI login).
    * Later refreshes skip the host so they do not repeat that 401.
    */
   const cookieRefreshSkippedRef = useRef(false);
@@ -156,7 +156,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return rememberHostCookieSession(viaCookie);
       } catch (err) {
         // The page already holds a refresh token from a path the host does not
-        // exchange (fragment or legacy provider code). Refresh that token
+        // exchange (direct session exchange or CLI login). Refresh that token
         // directly. Do not post it to the host.
         const pageRefresh = current.refreshToken || readStoredAuthSession()?.refreshToken || '';
         if (!isUnauthorizedRefreshError(err) || !pageRefresh) {
@@ -285,7 +285,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             const committed = await commitAuthSession(sessionFromHash);
             setSession(committed);
           } catch {
-            // Keep the refresh token so a reload can still restore this fragment session.
+            // Keep the refresh token so a reload can still restore this hash session.
             persistAuthSession(sessionFromHash, { storeRefreshToken: true });
             setSession(sessionFromHash);
           }
@@ -580,44 +580,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [backend, mapOAuthCallbackError, persistOAuthSession, refreshUsesHostCookie],
   );
 
-  const completeOAuthCallback = useCallback(
-    async ({
-      provider,
-      code,
-      redirectUri,
-      oauthClientId,
-    }: {
-      provider: string;
-      code: string;
-      redirectUri: string;
-      oauthClientId?: number;
-    }): Promise<OAuthCallbackResult> => {
-      try {
-        setError(null);
-        setErrorCode(null);
-        const now = Math.floor(Date.now() / 1000);
-        const nextSession = await backend.exchangeOAuthCode({
-          provider,
-          code,
-          redirectUri,
-          oauthClientId,
-          nowSeconds: now,
-        });
-        if (!nextSession) {
-          const message = 'Unable to complete OAuth login.';
-          setError(message);
-          setErrorCode(null);
-          return { ok: false, error: message, errorCode: null };
-        }
-        await persistOAuthSession(nextSession);
-        return { ok: true };
-      } catch (err) {
-        return mapOAuthCallbackError(err);
-      }
-    },
-    [backend, mapOAuthCallbackError, persistOAuthSession],
-  );
-
   const startWeb3Ethereum = useCallback(async () => {
     blockSignOutNavigation();
     try {
@@ -761,7 +723,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             } catch (revokeError) {
               failure = revokeError;
             }
-            // A fragment or legacy session still has the refresh token in the page.
+            // A page-held session still has the refresh token in the page.
             // The host never receives that token. Revoke it directly.
             try {
               if (!useHost || current?.refreshToken) await backend.logout(current, signal);
@@ -1146,7 +1108,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       authEvent,
       clearAuthEvent,
       completeOAuthSessionCallback,
-      completeOAuthCallback,
       startOAuth,
       startWeb3Ethereum,
       getAuthSettings,
@@ -1172,7 +1133,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       authEvent,
       clearAuthEvent,
       completeOAuthSessionCallback,
-      completeOAuthCallback,
       startOAuth,
       startWeb3Ethereum,
       getAuthSettings,

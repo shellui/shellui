@@ -1,6 +1,7 @@
 /**
- * True when the location hash looks like an identity fragment bounce
- * (`#access_token=…&refresh_token=…`).
+ * True when the location hash looks like a Supabase OAuth callback
+ * (`#access_token=…&refresh_token=…`). identity-service never puts tokens
+ * in the fragment.
  */
 export function hashHasOAuthTokens(locationHash: string | null | undefined): boolean {
   if (!locationHash) return false;

@@ -109,7 +109,6 @@ export const createSupabaseAuthBackend = ({
       return buildSessionFromParams(hashParams, nowSeconds);
     },
     exchangeOAuthSessionCode: async () => null,
-    exchangeOAuthCode: async () => null,
     restoreSession: async (storedSession, nowSeconds) => {
       if (!storedSession) return null;
       if (!isSessionExpired(storedSession)) return storedSession;
